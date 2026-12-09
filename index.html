@@ -3,10 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>물리치료실 베드 통합관리 v2 (폰 입력 ↔ 메인 PC 현황판)</title>
+  <title>물리치료실 베드 통합관리</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-database-compat.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -28,12 +30,8 @@
       0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); }
       50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
     }
-    .pulse-amber {
-      animation: soft-pulse-amber 2s infinite;
-    }
-    .pulse-red {
-      animation: soft-pulse-red 1.2s infinite;
-    }
+    .pulse-amber { animation: soft-pulse-amber 2s infinite; }
+    .pulse-red { animation: soft-pulse-red 1.2s infinite; }
     .preview-mobile-frame {
       max-width: 420px !important;
       margin-left: auto;
@@ -56,10 +54,10 @@
         </div>
         <div class="min-w-0">
           <div class="flex items-center gap-2">
-            <h1 class="text-sm sm:text-lg font-bold text-slate-900 truncate whitespace-nowrap">최애리의물리치료실 베드 관리</h1>
-            <span class="hidden lg:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-              실시간 동기화 (데모)
+            <h1 id="clinic-title-el" class="text-sm sm:text-lg font-bold text-slate-900 truncate whitespace-nowrap">최애리의 물리치료실 베드 관리</h1>
+            <span id="sync-status-badge" class="hidden lg:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-50 text-sky-700 border border-sky-200 whitespace-nowrap">
+              <span id="sync-status-dot" class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>
+              <span id="sync-status-text">로컬 자동저장</span>
             </span>
           </div>
           <p class="text-[11px] sm:text-xs text-slate-500 tabular-nums whitespace-nowrap leading-tight" id="live-clock">00:00:00</p>
@@ -68,7 +66,7 @@
 
       <!-- 우측 컨트롤 -->
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <!-- 메인 PC 현황판 vs 치료사 폰 입력 모드 전환 (PC/태블릿에서만 표시) -->
+        <!-- PC/태블릿 전용 모드 전환 -->
         <div class="hidden md:flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200" role="group" aria-label="화면 모드 전환">
           <button id="view-auto-btn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition bg-white text-slate-900 shadow-sm whitespace-nowrap">
             <i data-lucide="monitor" class="w-3.5 h-3.5 text-teal-600"></i>
@@ -96,38 +94,40 @@
     </div>
 
     <!-- 메인 탭 내비게이션 -->
-    <div class="max-w-7xl mx-auto px-2 sm:px-6 flex items-center justify-between border-t border-slate-100">
-      <nav class="grid grid-cols-3 sm:flex sm:gap-2 w-full sm:w-auto" aria-label="메인 메뉴">
-        <button type="button" data-tab="beds" class="tab-btn px-2 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-teal-600 text-teal-700 flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 transition whitespace-nowrap">
-          <i data-lucide="layout-grid" class="w-4 h-4 shrink-0"></i>
+    <div class="max-w-7xl mx-auto px-1.5 sm:px-6 flex items-center justify-between border-t border-slate-100">
+      <nav class="grid grid-cols-4 sm:flex sm:gap-2 w-full sm:w-auto" aria-label="메인 메뉴">
+        <button type="button" data-tab="beds" class="tab-btn px-1.5 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-teal-600 text-teal-700 flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 transition whitespace-nowrap">
+          <i data-lucide="layout-grid" class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0"></i>
           <span>베드 현황</span>
         </button>
-        <button type="button" data-tab="checklist" class="tab-btn px-2 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 transition whitespace-nowrap">
-          <i data-lucide="clipboard-check" class="w-4 h-4 shrink-0"></i>
-          <span>체크리스트</span>
+        <button type="button" data-tab="checklist" class="tab-btn px-1.5 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 transition whitespace-nowrap">
+          <i data-lucide="clipboard-check" class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0"></i>
+          <span>체크</span>
           <span id="shortage-badge" class="hidden px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-100 text-amber-800 shrink-0">0</span>
         </button>
-        <button type="button" data-tab="stats" class="tab-btn px-2 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 transition whitespace-nowrap">
-          <i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0"></i>
+        <button type="button" data-tab="stats" class="tab-btn px-1.5 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 transition whitespace-nowrap">
+          <i data-lucide="bar-chart-3" class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0"></i>
           <span>오늘 통계</span>
         </button>
+        <button type="button" data-tab="settings" class="tab-btn px-1.5 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 transition whitespace-nowrap">
+          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0"></i>
+          <span>설정</span>
+        </button>
       </nav>
-      <div class="hidden sm:flex items-center gap-1.5 text-xs text-slate-500">
+      <div class="hidden sm:flex items-center gap-1.5 text-xs text-slate-500 whitespace-nowrap">
         <i data-lucide="shield-check" class="w-3.5 h-3.5 text-teal-600"></i>
-        <span>개인정보 비저장 (베드번호 전용)</span>
+        <span>개인정보 비저장 · 자동저장</span>
       </div>
     </div>
   </header>
 
   <!-- 메인 컨테이너 -->
-  <main id="app-shell" class="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 transition-all">
+  <main id="app-shell" class="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-5 transition-all">
 
     <!-- ===================== TAB 1: 베드 현황 ===================== -->
     <section id="tab-beds" class="space-y-4">
-      <!-- 모드 안내 & 담당자 필터 바 -->
       <div class="bg-white rounded-2xl border border-slate-200 p-3 sm:p-4 shadow-sm space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2.5">
-          <!-- 상태 카운트 -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold">
               <span class="w-2 h-2 rounded-full bg-slate-400"></span>
@@ -151,46 +151,31 @@
             </div>
           </div>
 
-          <div class="flex items-center gap-1.5">
-            <button id="demo-reset-btn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
-              데모 보기
-            </button>
-            <button id="clear-all-beds-btn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 hover:bg-slate-50 text-slate-600 transition">
-              전체 비우기
-            </button>
-          </div>
+          <button id="clear-all-beds-btn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 hover:bg-slate-50 text-slate-600 transition">
+            전체 비우기
+          </button>
         </div>
 
-        <!-- 담당 치료사 필터 바 -->
         <div class="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-          <div id="therapist-filter-bar" class="flex flex-wrap items-center gap-1.5">
-            <!-- JS로 렌더링 -->
-          </div>
-          <span id="mode-hint-text" class="text-[11px] font-medium text-slate-500">
-            메인 PC 대형 현황판 모드 · 멀리서도 남은 시간과 담당자가 한눈에 보입니다
-          </span>
+          <div id="therapist-filter-bar" class="flex flex-wrap items-center gap-1.5"></div>
+          <span id="mode-hint-text" class="text-[11px] font-medium text-slate-500"></span>
         </div>
       </div>
 
-      <!-- 10베드 그리드 -->
-      <div id="beds-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-4">
-        <!-- JS로 렌더링 -->
-      </div>
+      <!-- 15베드 그리드 -->
+      <div id="beds-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3.5"></div>
     </section>
 
     <!-- ===================== TAB 2: 체크리스트 ===================== -->
     <section id="tab-checklist" class="hidden space-y-5">
       <div id="checklist-layout" class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <!-- 소모품 재고 체크 -->
         <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col">
-          <div class="flex items-center justify-between gap-2 mb-4">
-            <div>
-              <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
-                <i data-lucide="package" class="w-5 h-5 text-teal-600"></i>
-                소모품 재고 체크
-              </h2>
-              <p class="text-xs text-slate-500 mt-0.5">부족한 항목을 누르면 아래 발주 목록에 자동 정리됩니다.</p>
-            </div>
+          <div class="mb-4">
+            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="package" class="w-5 h-5 text-teal-600"></i>
+              소모품 재고 체크
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">부족한 항목을 누르면 아래 발주 목록에 자동 정리됩니다.</p>
           </div>
 
           <div id="supplies-list" class="space-y-2 flex-1"></div>
@@ -212,7 +197,6 @@
           </div>
         </div>
 
-        <!-- 퇴근 전 마감 체크리스트 -->
         <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col">
           <div class="flex items-center justify-between gap-2 mb-3">
             <div>
@@ -220,7 +204,7 @@
                 <i data-lucide="power" class="w-5 h-5 text-teal-600"></i>
                 퇴근 전 마감 체크
               </h2>
-              <p class="text-xs text-slate-500 mt-0.5">전원 차단과 위생 정리를 빠짐없이 확인하세요.</p>
+              <p class="text-xs text-slate-500 mt-0.5">날짜가 바뀌면 자동으로 초기화됩니다.</p>
             </div>
             <button id="reset-closing-btn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 hover:bg-slate-50 text-slate-600 transition">
               초기화
@@ -246,20 +230,14 @@
     <section id="tab-stats" class="hidden space-y-5">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 class="text-base sm:text-lg font-bold text-slate-900">오늘의 치료실 리포트</h2>
-          <p class="text-xs text-slate-500">베드에서 '완료'를 누를 때마다 담당자별·장비별 실적이 실시간으로 집계됩니다.</p>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">오늘의 치료실 리포트 (<span id="stats-date-label"></span>)</h2>
+          <p class="text-xs text-slate-500">새로고침하거나 다시 접속해도 오늘 기록이 그대로 유지됩니다.</p>
         </div>
-        <div class="flex items-center gap-2">
-          <button id="fill-sample-stats-btn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 transition">
-            하루 샘플 데이터 채우기
-          </button>
-          <button id="reset-stats-btn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 hover:bg-slate-50 text-slate-600 transition">
-            통계 초기화
-          </button>
-        </div>
+        <button id="reset-stats-btn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 hover:bg-slate-50 text-slate-600 transition">
+          오늘 통계 초기화
+        </button>
       </div>
 
-      <!-- KPI 카드 -->
       <div id="stats-kpi-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
           <p class="text-xs font-semibold text-slate-500">오늘 완료 건수</p>
@@ -279,13 +257,11 @@
         </div>
       </div>
 
-      <!-- 치료사별 오늘 완료 건수 -->
       <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
         <h3 class="text-sm font-bold text-slate-800 mb-2.5">담당 치료사별 오늘 완료 건수</h3>
         <div id="therapist-stats-bar" class="flex flex-wrap gap-2"></div>
       </div>
 
-      <!-- 차트 영역 -->
       <div id="stats-charts-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
           <h3 class="text-sm font-bold text-slate-800 mb-3">장비별 사용 횟수</h3>
@@ -301,59 +277,171 @@
         </div>
       </div>
     </section>
+
+    <!-- ===================== TAB 4: 설정 (실시간 연동 & 치료사/병원 관리) ===================== -->
+    <section id="tab-settings" class="hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- 1. 실시간 서버(Firebase) 연동 -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="cloud" class="w-5 h-5 text-teal-600"></i>
+                실시간 연동 설정 (폰 ↔ 메인 PC)
+              </h2>
+              <p class="text-xs text-slate-500 mt-0.5">Firebase 실시간 DB 주소를 넣으면 모든 기기가 1초 안에 자동 연동됩니다.</p>
+            </div>
+            <span id="settings-sync-pill" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200 whitespace-nowrap">로컬 저장 중</span>
+          </div>
+
+          <div class="space-y-3">
+            <div>
+              <label for="firebase-url-input" class="block text-xs font-bold text-slate-700 mb-1">Firebase Realtime Database URL</label>
+              <input id="firebase-url-input" type="url" placeholder="https://내프로젝트-default-rtdb.asia-southeast1.firebasedatabase.app" class="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            </div>
+            <div>
+              <label for="clinic-room-code-input" class="block text-xs font-bold text-slate-700 mb-1">치료실 방 코드 (같은 코드를 쓰는 기기끼리 연동)</label>
+              <input id="clinic-room-code-input" type="text" placeholder="clinic-main" class="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button id="save-firebase-btn" type="button" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-bold transition">실시간 DB 연결</button>
+              <button id="disconnect-firebase-btn" type="button" class="px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs sm:text-sm font-semibold transition">로컬 모드로 전환</button>
+            </div>
+          </div>
+
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1">
+            <p class="font-bold text-slate-800">💡 데이터 유지 보장</p>
+            <p>• DB 연결 전에도 현재 기기에 자동 저장되어 새로고침해도 초기화되지 않습니다.</p>
+            <p>• 모든 타이머는 '종료 예정 시각'으로 저장되므로 화면을 꺼도 시간이 정확히 흐릅니다.</p>
+          </div>
+        </div>
+
+        <!-- 2. 치료실 이름 & 베드 개수 -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+          <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            <i data-lucide="bed-double" class="w-5 h-5 text-teal-600"></i>
+            치료실 기본 설정
+          </h2>
+
+          <div class="space-y-3">
+            <div>
+              <label for="setting-clinic-name" class="block text-xs font-bold text-slate-700 mb-1">치료실 이름</label>
+              <input id="setting-clinic-name" type="text" maxlength="20" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            </div>
+            <div>
+              <label for="setting-bed-count" class="block text-xs font-bold text-slate-700 mb-1">베드 개수 (기본 15개 · 5~25개 조절 가능)</label>
+              <div class="flex items-center gap-2">
+                <input id="setting-bed-count" type="number" min="5" max="25" class="w-24 px-3 py-2 text-sm font-bold rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                <span class="text-xs text-slate-500">개 베드</span>
+              </div>
+            </div>
+            <button id="save-clinic-basic-btn" type="button" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold transition">기본 설정 저장</button>
+          </div>
+        </div>
+
+        <!-- 3. 치료사 관리 (이름 변경, PIN 수정, 추가 및 삭제) -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4 lg:col-span-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="users" class="w-5 h-5 text-teal-600"></i>
+                치료사 관리 (이름 변경 · 추가 · 삭제)
+              </h2>
+              <p class="text-xs text-slate-500 mt-0.5">실제 선생님 이름으로 바꾸거나 새 치료사를 추가하면 모든 기기에 즉시 반영됩니다.</p>
+            </div>
+            <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+              <input id="pin-lock-toggle" type="checkbox" class="w-4 h-4 rounded text-teal-600 focus:ring-teal-500 border-slate-300" />
+              <span>치료사 전환 시 4자리 PIN 확인</span>
+            </label>
+          </div>
+
+          <div id="settings-therapists-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+
+          <!-- 새 치료사 추가 폼 -->
+          <form id="add-therapist-form" class="pt-3 border-t border-slate-100 flex flex-wrap items-end gap-2">
+            <div class="flex-1 min-w-[140px]">
+              <label for="new-therapist-name" class="block text-xs font-bold text-slate-600 mb-1">새 치료사 이름</label>
+              <input id="new-therapist-name" type="text" maxlength="10" placeholder="예: 정유진" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            </div>
+            <div class="w-28">
+              <label for="new-therapist-pin" class="block text-xs font-bold text-slate-600 mb-1">PIN (4자리)</label>
+              <input id="new-therapist-pin" type="text" inputmode="numeric" maxlength="4" value="1234" class="w-full px-3 py-2 text-sm font-bold tracking-widest rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            </div>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold transition shrink-0">+ 치료사 추가</button>
+          </form>
+        </div>
+      </div>
+    </section>
   </main>
 
-  <!-- ===================== 베드 시작/수정 모달 ===================== -->
+  <!-- ===================== 베드 시작/수정 모달 (원터치 + 수동 순서 커스텀) ===================== -->
   <div id="bed-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-3 sm:p-4">
-    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
-      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
         <div>
-          <h3 id="modal-title" class="text-lg font-bold text-slate-900">1번 베드 치료 설정</h3>
-          <p class="text-xs text-slate-500">스마트폰에서 2초 만에 원터치로 입력하는 화면입니다.</p>
+          <h3 id="modal-title" class="text-base sm:text-lg font-bold text-slate-900">1번 베드 치료 설정</h3>
+          <p class="text-xs text-slate-500">원터치 세트를 누르거나 아래에서 치료 순서를 직접 조합하세요.</p>
         </div>
         <button id="close-modal-btn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition" aria-label="닫기">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
 
-      <div class="p-5 overflow-y-auto space-y-4">
-        <!-- 담당 치료사 선택 -->
+      <div class="p-4 sm:p-5 overflow-y-auto space-y-4">
+        <!-- 담당 치료사 -->
         <div>
-          <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-2">담당 치료사</label>
-          <div id="modal-therapist-buttons" class="flex flex-wrap gap-2"></div>
+          <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">담당 치료사</label>
+          <div id="modal-therapist-buttons" class="flex flex-wrap gap-1.5"></div>
         </div>
 
-        <!-- 1. 원터치 치료 세트 -->
-        <div>
-          <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-2">원터치 치료 세트 (프리셋)</label>
+        <!-- 입력 방식 탭: 원터치 세트 / 수동 순서 조합 -->
+        <div class="flex bg-slate-100 p-1 rounded-xl border border-slate-200">
+          <button type="button" id="modal-mode-preset-btn" class="flex-1 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition">원터치 치료 세트</button>
+          <button type="button" id="modal-mode-custom-btn" class="flex-1 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">수동 순서 커스텀</button>
+        </div>
+
+        <!-- A. 원터치 치료 세트 패널 -->
+        <div id="modal-preset-panel">
           <div id="preset-buttons" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
         </div>
 
-        <!-- 2. 단독 장비 선택 -->
-        <div>
-          <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-2">단독 장비 선택</label>
-          <div id="single-modality-buttons" class="flex flex-wrap gap-2"></div>
-        </div>
-
-        <!-- 선택된 치료 단계 미리보기 -->
-        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
-          <div class="flex items-center justify-between mb-1.5">
-            <span class="text-xs font-bold text-slate-600">선택된 치료 순서</span>
-            <span id="selected-total-time" class="text-xs font-semibold text-teal-700"></span>
+        <!-- B. 수동 순서 커스텀 패널 -->
+        <div id="modal-custom-panel" class="hidden space-y-3">
+          <div>
+            <p class="text-xs font-semibold text-slate-600 mb-1.5">장비를 누를 때마다 아래 순서에 추가됩니다</p>
+            <div id="single-modality-buttons" class="flex flex-wrap gap-1.5"></div>
           </div>
-          <div id="selected-steps-preview" class="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-slate-800"></div>
+          <!-- 직접 장비명 + 시간 입력 -->
+          <div class="flex gap-1.5 items-center pt-1">
+            <input id="custom-modality-name" type="text" maxlength="12" placeholder="기타 장비명 (예: 파라핀)" class="flex-1 px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            <input id="custom-modality-min" type="number" min="1" max="60" value="10" class="w-16 px-2 py-1.5 text-xs font-bold text-center rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            <span class="text-xs text-slate-500">분</span>
+            <button id="add-custom-step-btn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition shrink-0">+ 추가</button>
+          </div>
         </div>
 
-        <!-- 3. 주의 태그 -->
-        <div>
-          <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-2">주의 태그 (선택)</label>
-          <div id="tag-buttons" class="flex flex-wrap gap-2"></div>
+        <!-- 선택된 치료 순서 (순서 변경 / 시간 조절 / 삭제 가능) -->
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-700">선택된 치료 순서 (순서·시간 수정 가능)</span>
+            <div class="flex items-center gap-2">
+              <span id="selected-total-time" class="text-xs font-bold text-teal-700"></span>
+              <button id="clear-steps-btn" type="button" class="text-[11px] font-semibold text-slate-400 hover:text-rose-600 transition">비우기</button>
+            </div>
+          </div>
+          <div id="selected-steps-list" class="space-y-1.5"></div>
         </div>
 
-        <!-- 4. 익명 간단 메모 -->
+        <!-- 주의 태그 -->
         <div>
-          <label for="bed-note-input" class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">부위 / 참고 메모 (환자 실명 입력 금지)</label>
-          <input id="bed-note-input" type="text" maxlength="30" placeholder="예: 왼쪽 무릎 위주, 수건 1장 추가" class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">주의 태그 (선택)</label>
+          <div id="tag-buttons" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- 익명 간단 메모 -->
+        <div>
+          <label for="bed-note-input" class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">부위 / 참고 메모 (환자 실명 입력 금지)</label>
+          <input id="bed-note-input" type="text" maxlength="30" placeholder="예: 왼쪽 무릎 위주, 수건 1장 추가" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500" />
         </div>
       </div>
 
@@ -364,25 +452,32 @@
     </div>
   </div>
 
-  <!-- ===================== 치료사 간편 전환 모달 ===================== -->
+  <!-- ===================== 치료사 간편 로그인/전환 모달 ===================== -->
   <div id="therapist-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
     <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm overflow-hidden">
       <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
         <div>
           <h3 class="text-base font-bold text-slate-900">치료사 간편 로그인 / 전환</h3>
-          <p class="text-xs text-slate-500">각자 스마트폰에서 본인 이름을 선택해 사용합니다.</p>
+          <p class="text-xs text-slate-500">한 번 선택하면 이 기기에서 계속 자동 유지됩니다.</p>
         </div>
         <button id="close-therapist-modal-btn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition" aria-label="닫기">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
 
-      <div class="p-4 space-y-2.5" id="therapist-login-list">
-        <!-- JS로 렌더링 -->
+      <div class="p-4 space-y-2.5 max-h-[60vh] overflow-y-auto" id="therapist-login-list"></div>
+
+      <div id="pin-verify-box" class="hidden px-4 pb-4 space-y-2">
+        <p id="pin-verify-label" class="text-xs font-bold text-slate-700">4자리 PIN 입력</p>
+        <div class="flex gap-2">
+          <input id="pin-verify-input" type="password" inputmode="numeric" maxlength="4" placeholder="PIN 4자리" class="flex-1 px-3 py-2 text-sm font-bold tracking-widest rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          <button id="pin-verify-submit" type="button" class="px-4 py-2 rounded-xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 transition">확인</button>
+        </div>
+        <p id="pin-verify-error" class="hidden text-xs font-semibold text-rose-600">PIN 번호가 일치하지 않습니다.</p>
       </div>
 
       <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 text-[11px] text-slate-500">
-        💡 실제 배포 버전에서는 4자리 PIN 번호를 한 번 입력해 두면 본인 폰에서 자동 로그인됩니다.
+        💡 치료사 이름 변경 및 추가는 상단 <strong>설정</strong> 탭에서 언제든 할 수 있습니다.
       </div>
     </div>
   </div>
@@ -393,14 +488,25 @@
   </div>
 
   <script>
-    // ===================== 기본 설정 데이터 =====================
-    const BED_COUNT = 10;
+    // =========================================================================
+    // ★ [2단계 연결 시 여기에 Firebase 주소를 붙여넣으면 모든 기기 자동 연결] ★
+    // =========================================================================
+    const DEFAULT_FIREBASE_DB_URL = "";
+    const DEFAULT_ROOM_CODE = "clinic-main";
+
+    // ===================== 기본 설정 상수 =====================
+    const STORAGE_KEY_SHARED = "pt_clinic_prod_shared_v1";
+    const STORAGE_KEY_DEVICE = "pt_clinic_prod_device_v1";
     const WARNING_THRESHOLD_SEC = 120;
 
-    const THERAPISTS = [
-      { id: 't1', name: '김민지', role: '주임', dotClass: 'bg-teal-600', badgeClass: 'bg-teal-100 text-teal-800 border-teal-200', stripClass: 'bg-teal-500' },
-      { id: 't2', name: '박서준', role: '치료사', dotClass: 'bg-indigo-600', badgeClass: 'bg-indigo-100 text-indigo-800 border-indigo-200', stripClass: 'bg-indigo-500' },
-      { id: 't3', name: '이하늘', role: '치료사', dotClass: 'bg-violet-600', badgeClass: 'bg-violet-100 text-violet-800 border-violet-200', stripClass: 'bg-violet-500' }
+    const COLOR_PALETTE = [
+      { dotClass: 'bg-teal-600', badgeClass: 'bg-teal-100 text-teal-800 border-teal-200', stripClass: 'bg-teal-500' },
+      { dotClass: 'bg-indigo-600', badgeClass: 'bg-indigo-100 text-indigo-800 border-indigo-200', stripClass: 'bg-indigo-500' },
+      { dotClass: 'bg-violet-600', badgeClass: 'bg-violet-100 text-violet-800 border-violet-200', stripClass: 'bg-violet-500' },
+      { dotClass: 'bg-sky-600', badgeClass: 'bg-sky-100 text-sky-800 border-sky-200', stripClass: 'bg-sky-500' },
+      { dotClass: 'bg-emerald-600', badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-200', stripClass: 'bg-emerald-500' },
+      { dotClass: 'bg-rose-600', badgeClass: 'bg-rose-100 text-rose-800 border-rose-200', stripClass: 'bg-rose-500' },
+      { dotClass: 'bg-amber-600', badgeClass: 'bg-amber-100 text-amber-800 border-amber-200', stripClass: 'bg-amber-500' }
     ];
 
     const PRESETS = [
@@ -441,15 +547,6 @@
           { modality: '견인', seconds: 15 * 60 },
           { modality: '핫팩', seconds: 10 * 60 }
         ]
-      },
-      {
-        id: 'quick_test',
-        name: '⚡ 빠른 체험 (10초)',
-        desc: '핫팩 10초 → ICT 10초 (알림 테스트용)',
-        steps: [
-          { modality: '핫팩', seconds: 10 },
-          { modality: 'ICT', seconds: 10 }
-        ]
       }
     ];
 
@@ -471,72 +568,20 @@
       { id: 'sensory', label: '🩺 감각저하' }
     ];
 
-    // ===================== 앱 상태 =====================
-    let state = {
-      activeTab: 'beds',
-      previewMode: 'auto', // 'auto' (메인 PC 현황판) | 'mobile' (치료사 폰 입력)
-      currentTherapistId: 't1',
-      filterTherapistId: 'all', // 'all' | 'mine' | therapistId
-      soundEnabled: true,
-      beds: [],
-      supplies: [
-        { id: 's1', name: 'ICT/TENS 전극 패드', low: true },
-        { id: 's2', name: '초음파 젤', low: false },
-        { id: 's3', name: '베드 일회용 시트지', low: true },
-        { id: 's4', name: '핫팩 커버/수건', low: false },
-        { id: 's5', name: '알코올 솜 / 소독티슈', low: false }
-      ],
-      closingTasks: [
-        { id: 'c1', text: '핫팩 통 물 보충 및 전원/온도 확인', done: false },
-        { id: 'c2', text: 'ICT / TENS / 초음파 본체 전원 OFF', done: false },
-        { id: 'c3', text: '견인기 및 적외선(IR) 램프 전원 OFF', done: false },
-        { id: 'c4', text: '베드 표면 소독 및 시트 정리', done: false },
-        { id: 'c5', text: '에어컨·조명 차단 및 창문 잠금', done: false }
-      ],
-      stats: {
-        completedSessions: 0,
-        therapistCounts: { t1: 0, t2: 0, t3: 0 },
-        modalityCounts: {
-          '핫팩': 0,
-          'ICT': 0,
-          'TENS': 0,
-          '초음파': 0,
-          '적외선(IR)': 0,
-          '견인': 0,
-          '레이저': 0
-        },
-        hourlyCounts: {
-          9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0, 16: 0, 17: 0, 18: 0
-        }
-      }
-    };
-
-    let modalState = {
-      bedId: null,
-      therapistId: 't1',
-      steps: [],
-      selectedPresetId: 'basic',
-      tags: [],
-      note: ''
-    };
-
-    let modalityChartInstance = null;
-    let hourlyChartInstance = null;
-    let audioCtx = null;
-
-    // ===================== 유틸리티 =====================
-    function getTherapist(id) {
-      return THERAPISTS.find((t) => t.id === id) || THERAPISTS[0];
+    function getTodayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
 
-    function createEmptyBeds() {
-      return Array.from({ length: BED_COUNT }, (_, idx) => ({
+    function createEmptyBeds(count) {
+      return Array.from({ length: count }, (_, idx) => ({
         id: idx + 1,
         status: 'idle',
         therapistId: null,
         steps: [],
         currentStepIndex: 0,
-        remainingSec: 0,
+        endAt: null,
+        pausedRemainingSec: null,
         totalStepSec: 0,
         tags: [],
         note: '',
@@ -544,67 +589,282 @@
       }));
     }
 
-    function loadDemoBeds() {
-      const beds = createEmptyBeds();
-      beds[0] = {
-        id: 1,
-        status: 'running',
-        therapistId: 't1',
-        steps: [
-          { modality: '핫팩', seconds: 15 * 60 },
-          { modality: 'ICT', seconds: 15 * 60 }
+    function createDefaultSharedState() {
+      return {
+        dateKey: getTodayStr(),
+        clinicName: '물리치료실 베드 관리',
+        bedCount: 15,
+        pinLockEnabled: false,
+        therapists: [
+          { id: 't1', name: '치료사 1', pin: '1111', colorIdx: 0 },
+          { id: 't2', name: '치료사 2', pin: '2222', colorIdx: 1 },
+          { id: 't3', name: '치료사 3', pin: '3333', colorIdx: 2 }
         ],
-        currentStepIndex: 0,
-        remainingSec: 11 * 60 + 42,
-        totalStepSec: 15 * 60,
-        tags: ['💧 약하게 선호'],
-        note: '허리 통증, 수건 1장 추가',
-        alerted: false
-      };
-      beds[1] = {
-        id: 2,
-        status: 'running',
-        therapistId: 't2',
-        steps: [
-          { modality: '핫팩', seconds: 15 * 60 },
-          { modality: 'ICT', seconds: 15 * 60 },
-          { modality: '초음파', seconds: 5 * 60 }
+        beds: createEmptyBeds(15),
+        supplies: [
+          { id: 's1', name: 'ICT/TENS 전극 패드', low: false },
+          { id: 's2', name: '초음파 젤', low: false },
+          { id: 's3', name: '베드 일회용 시트지', low: false },
+          { id: 's4', name: '핫팩 커버/수건', low: false },
+          { id: 's5', name: '알코올 솜 / 소독티슈', low: false }
         ],
-        currentStepIndex: 1,
-        remainingSec: 95,
-        totalStepSec: 15 * 60,
-        tags: ['🔥 화상주의', '🔩 금속/철심'],
-        note: '오른쪽 무릎',
-        alerted: false
-      };
-      beds[2] = {
-        id: 3,
-        status: 'done',
-        therapistId: 't1',
-        steps: [
-          { modality: '핫팩', seconds: 15 * 60 },
-          { modality: 'TENS', seconds: 15 * 60 }
+        closingTasks: [
+          { id: 'c1', text: '핫팩 통 물 보충 및 전원/온도 확인', done: false },
+          { id: 'c2', text: 'ICT / TENS / 초음파 본체 전원 OFF', done: false },
+          { id: 'c3', text: '견인기 및 적외선(IR) 램프 전원 OFF', done: false },
+          { id: 'c4', text: '베드 표면 소독 및 시트 정리', done: false },
+          { id: 'c5', text: '에어컨·조명 차단 및 창문 잠금', done: false }
         ],
-        currentStepIndex: 0,
-        remainingSec: 0,
-        totalStepSec: 15 * 60,
-        tags: ['⚠️ 엎드리기 불가'],
-        note: '옆으로 누워서 진행',
-        alerted: true
+        stats: {
+          completedSessions: 0,
+          therapistCounts: { t1: 0, t2: 0, t3: 0 },
+          modalityCounts: {
+            '핫팩': 0, 'ICT': 0, 'TENS': 0, '초음파': 0, '적외선(IR)': 0, '견인': 0, '레이저': 0
+          },
+          hourlyCounts: {
+            9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0, 16: 0, 17: 0, 18: 0
+          }
+        }
       };
-      beds[5] = {
-        id: 6,
-        status: 'running',
-        therapistId: 't3',
-        steps: [{ modality: '견인', seconds: 15 * 60 }],
-        currentStepIndex: 0,
-        remainingSec: 7 * 60 + 18,
-        totalStepSec: 15 * 60,
-        tags: [],
-        note: '경추 견인',
-        alerted: false
+    }
+
+    // ===================== 상태 =====================
+    let deviceState = {
+      activeTab: 'beds',
+      previewMode: 'auto',
+      currentTherapistId: 't1',
+      filterTherapistId: 'all',
+      soundEnabled: true,
+      firebaseDbUrl: DEFAULT_FIREBASE_DB_URL,
+      roomCode: DEFAULT_ROOM_CODE
+    };
+
+    let shared = createDefaultSharedState();
+
+    let modalState = {
+      bedId: null,
+      therapistId: 't1',
+      inputMode: 'preset', // 'preset' | 'custom'
+      steps: [],
+      selectedPresetId: 'basic',
+      tags: [],
+      note: ''
+    };
+
+    let pendingPinTherapistId = null;
+    let modalityChartInstance = null;
+    let hourlyChartInstance = null;
+    let audioCtx = null;
+
+    let fbDbRef = null;
+    let fbConnected = false;
+    let isApplyingRemote = false;
+
+    // ===================== 저장 / 불러오기 / Firebase 동기화 =====================
+    function saveDeviceState() {
+      try {
+        localStorage.setItem(STORAGE_KEY_DEVICE, JSON.stringify({
+          currentTherapistId: deviceState.currentTherapistId,
+          soundEnabled: deviceState.soundEnabled,
+          firebaseDbUrl: deviceState.firebaseDbUrl,
+          roomCode: deviceState.roomCode
+        }));
+      } catch (e) {}
+    }
+
+    function loadDeviceState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_DEVICE);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed.currentTherapistId) deviceState.currentTherapistId = parsed.currentTherapistId;
+          if (typeof parsed.soundEnabled === 'boolean') deviceState.soundEnabled = parsed.soundEnabled;
+          if (parsed.firebaseDbUrl && !DEFAULT_FIREBASE_DB_URL) deviceState.firebaseDbUrl = parsed.firebaseDbUrl;
+          if (parsed.roomCode) deviceState.roomCode = parsed.roomCode;
+        }
+      } catch (e) {}
+    }
+
+    function saveSharedState() {
+      try {
+        localStorage.setItem(STORAGE_KEY_SHARED, JSON.stringify(shared));
+      } catch (e) {}
+
+      if (fbDbRef && !isApplyingRemote) {
+        try {
+          fbDbRef.set(shared).catch(() => {});
+        } catch (e) {}
+      }
+    }
+
+    function loadLocalSharedState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_SHARED);
+        if (raw) {
+          mergeLoadedShared(JSON.parse(raw));
+          return true;
+        }
+      } catch (e) {}
+      return false;
+    }
+
+    function mergeLoadedShared(data) {
+      if (!data || typeof data !== 'object') return;
+      const base = createDefaultSharedState();
+      shared = {
+        ...base,
+        ...data,
+        therapists: Array.isArray(data.therapists) && data.therapists.length > 0 ? data.therapists : base.therapists,
+        supplies: Array.isArray(data.supplies) ? data.supplies : base.supplies,
+        closingTasks: Array.isArray(data.closingTasks) ? data.closingTasks : base.closingTasks,
+        stats: {
+          ...base.stats,
+          ...(data.stats || {}),
+          therapistCounts: { ...base.stats.therapistCounts, ...((data.stats && data.stats.therapistCounts) || {}) },
+          modalityCounts: { ...base.stats.modalityCounts, ...((data.stats && data.stats.modalityCounts) || {}) },
+          hourlyCounts: { ...base.stats.hourlyCounts, ...((data.stats && data.stats.hourlyCounts) || {}) }
+        }
       };
-      state.beds = beds;
+
+      const targetCount = Math.min(25, Math.max(5, Number(shared.bedCount) || 15));
+      shared.bedCount = targetCount;
+      const rawBeds = Array.isArray(data.beds) ? data.beds : [];
+      shared.beds = Array.from({ length: targetCount }, (_, i) => {
+        const existing = rawBeds[i];
+        if (!existing) {
+          return {
+            id: i + 1, status: 'idle', therapistId: null, steps: [], currentStepIndex: 0,
+            endAt: null, pausedRemainingSec: null, totalStepSec: 0, tags: [], note: '', alerted: false
+          };
+        }
+        return {
+          id: i + 1,
+          status: existing.status || 'idle',
+          therapistId: existing.therapistId || null,
+          steps: Array.isArray(existing.steps) ? existing.steps : [],
+          currentStepIndex: Number(existing.currentStepIndex) || 0,
+          endAt: existing.endAt || null,
+          pausedRemainingSec: existing.pausedRemainingSec != null ? existing.pausedRemainingSec : null,
+          totalStepSec: Number(existing.totalStepSec) || 0,
+          tags: Array.isArray(existing.tags) ? existing.tags : [],
+          note: existing.note || '',
+          alerted: Boolean(existing.alerted)
+        };
+      });
+
+      // 현재 로그인 치료사가 삭제되었으면 첫 번째 치료사로 안전 보정
+      if (!shared.therapists.some((t) => t.id === deviceState.currentTherapistId)) {
+        deviceState.currentTherapistId = shared.therapists[0].id;
+      }
+
+      const today = getTodayStr();
+      if (shared.dateKey !== today) {
+        shared.dateKey = today;
+        shared.closingTasks.forEach((t) => { t.done = false; });
+        shared.stats = createDefaultSharedState().stats;
+      }
+    }
+
+    function updateSyncStatusUI(connected, labelText) {
+      fbConnected = connected;
+      const badge = document.getElementById('sync-status-badge');
+      const dot = document.getElementById('sync-status-dot');
+      const txt = document.getElementById('sync-status-text');
+      const pill = document.getElementById('settings-sync-pill');
+
+      if (connected) {
+        badge.className = 'hidden lg:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse';
+        txt.textContent = labelText || '실시간 서버 연동됨';
+        pill.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap';
+        pill.textContent = '실시간 서버 연동됨';
+      } else {
+        badge.className = 'hidden lg:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-50 text-sky-700 border border-sky-200 whitespace-nowrap';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-sky-500';
+        txt.textContent = labelText || '로컬 자동저장';
+        pill.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200 whitespace-nowrap';
+        pill.textContent = '로컬 저장 중';
+      }
+    }
+
+    function connectFirebase(dbUrl, roomCode, isManual) {
+      if (!dbUrl || !dbUrl.startsWith('https://')) {
+        disconnectFirebase(false);
+        return;
+      }
+      if (typeof firebase === 'undefined') {
+        updateSyncStatusUI(false, '로컬 자동저장');
+        if (isManual) showToast('실시간 라이브러리 로드 중입니다. 잠시 후 다시 시도해 주세요.');
+        return;
+      }
+
+      try {
+        if (fbDbRef) {
+          fbDbRef.off();
+          fbDbRef = null;
+        }
+        const appName = 'ptClinicApp_' + Date.now();
+        const app = firebase.initializeApp({ databaseURL: dbUrl.replace(/\/+$/, '') }, appName);
+        const db = app.database();
+        const safeRoom = (roomCode || DEFAULT_ROOM_CODE).replace(/[^a-zA-Z0-9_-]/g, '') || 'clinic-main';
+        fbDbRef = db.ref('pt_clinics/' + safeRoom);
+
+        fbDbRef.on('value', (snap) => {
+          const val = snap.val();
+          updateSyncStatusUI(true, '실시간 서버 연동됨');
+          if (val) {
+            isApplyingRemote = true;
+            mergeLoadedShared(val);
+            try { localStorage.setItem(STORAGE_KEY_SHARED, JSON.stringify(shared)); } catch (e) {}
+            renderAll();
+            isApplyingRemote = false;
+          } else {
+            saveSharedState();
+          }
+        }, () => {
+          updateSyncStatusUI(false, '연결 실패 (로컬 저장)');
+          if (isManual) showToast('DB 주소 또는 권한 규칙을 확인해 주세요.');
+        });
+
+        if (isManual) showToast('실시간 DB 연결을 시도했습니다.');
+      } catch (e) {
+        updateSyncStatusUI(false, '로컬 자동저장');
+        if (isManual) showToast('올바른 Firebase Realtime DB 주소를 입력해 주세요.');
+      }
+    }
+
+    function disconnectFirebase(notify) {
+      if (fbDbRef) {
+        try { fbDbRef.off(); } catch (e) {}
+        fbDbRef = null;
+      }
+      updateSyncStatusUI(false, '로컬 자동저장');
+      if (notify) showToast('로컬 자동저장 모드로 전환했습니다.');
+    }
+
+    // ===================== 유틸리티 =====================
+    function isMobileLayout() {
+      return deviceState.previewMode === 'mobile' || window.innerWidth < 768;
+    }
+
+    function getTherapist(id) {
+      const found = shared.therapists.find((t) => t.id === id) || shared.therapists[0];
+      const palette = COLOR_PALETTE[(found.colorIdx || 0) % COLOR_PALETTE.length];
+      return { ...found, ...palette };
+    }
+
+    function getRemainingSec(bed) {
+      if (bed.status === 'idle' || bed.status === 'done') return 0;
+      if (bed.status === 'paused') return Math.max(0, Math.floor(bed.pausedRemainingSec || 0));
+      if (!bed.endAt) return 0;
+      return Math.max(0, Math.ceil((bed.endAt - Date.now()) / 1000));
+    }
+
+    function getBedVisualState(bed) {
+      if (bed.status === 'idle') return 'idle';
+      if (bed.status === 'done') return 'done';
+      if (getRemainingSec(bed) <= WARNING_THRESHOLD_SEC) return 'warning';
+      return 'running';
     }
 
     function formatTime(sec) {
@@ -615,16 +875,14 @@
     }
 
     function playChime() {
-      if (!state.soundEnabled) return;
+      if (!deviceState.soundEnabled) return;
       try {
         if (!audioCtx) {
           const AudioContextClass = window.AudioContext || window.webkitAudioContext;
           if (!AudioContextClass) return;
           audioCtx = new AudioContextClass();
         }
-        if (audioCtx.state === 'suspended') {
-          audioCtx.resume();
-        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
         const now = audioCtx.currentTime;
         [587.33, 880].forEach((freq, i) => {
           const osc = audioCtx.createOscillator();
@@ -655,42 +913,40 @@
       }, 2200);
     }
 
-    function isMobileLayout() {
-      return state.previewMode === 'mobile' || window.innerWidth < 768;
+    // ===================== 렌더링 =====================
+    function renderAll() {
+      document.getElementById('clinic-title-el').textContent = shared.clinicName || '물리치료실 베드 관리';
+      renderBeds();
+      renderChecklist();
+      renderStats();
+      renderSettings();
     }
 
-    function getBedVisualState(bed) {
-      if (bed.status === 'idle') return 'idle';
-      if (bed.status === 'done') return 'done';
-      if (bed.remainingSec <= WARNING_THRESHOLD_SEC) return 'warning';
-      return 'running';
-    }
-
-    // ===================== 렌더링: 상단 치료사 & 필터 =====================
     function renderTherapistUI() {
-      const current = getTherapist(state.currentTherapistId);
+      const current = getTherapist(deviceState.currentTherapistId);
       document.getElementById('current-therapist-dot').className = `w-2.5 h-2.5 rounded-full shrink-0 ${current.dotClass}`;
       document.getElementById('current-therapist-name').textContent = current.name;
 
       const filterBar = document.getElementById('therapist-filter-bar');
       const isMobile = isMobileLayout();
-      const myActiveCount = state.beds.filter((b) => b.status !== 'idle' && b.therapistId === state.currentTherapistId).length;
+      const myActiveCount = shared.beds.filter((b) => b.status !== 'idle' && b.therapistId === current.id).length;
 
       if (isMobile) {
         filterBar.innerHTML = `
-          <button type="button" data-filter-therapist="all" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${state.filterTherapistId === 'all' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
-            전체 베드 (10)
+          <button type="button" data-filter-therapist="all" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${deviceState.filterTherapistId === 'all' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+            전체 베드 (${shared.bedCount})
           </button>
-          <button type="button" data-filter-therapist="mine" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition ${state.filterTherapistId === 'mine' ? 'bg-teal-600 text-white' : 'bg-teal-50 text-teal-800 hover:bg-teal-100'}">
-            <span class="w-2 h-2 rounded-full ${state.filterTherapistId === 'mine' ? 'bg-white' : current.dotClass}"></span>
+          <button type="button" data-filter-therapist="mine" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition ${deviceState.filterTherapistId === 'mine' ? 'bg-teal-600 text-white' : 'bg-teal-50 text-teal-800 hover:bg-teal-100'}">
+            <span class="w-2 h-2 rounded-full ${deviceState.filterTherapistId === 'mine' ? 'bg-white' : current.dotClass}"></span>
             내 담당 (${current.name} · ${myActiveCount})
           </button>
         `;
-        document.getElementById('mode-hint-text').textContent = `${current.name} 치료사 폰 입력 모드 · 베드 옆에서 한 손으로 바로 입력`;
+        document.getElementById('mode-hint-text').textContent = `${current.name} 폰 입력 모드 · 변경 즉시 자동 저장`;
       } else {
-        const therapistBtns = THERAPISTS.map((t) => {
-          const cnt = state.beds.filter((b) => b.status !== 'idle' && b.therapistId === t.id).length;
-          const active = state.filterTherapistId === t.id;
+        const therapistBtns = shared.therapists.map((rawT) => {
+          const t = getTherapist(rawT.id);
+          const cnt = shared.beds.filter((b) => b.status !== 'idle' && b.therapistId === t.id).length;
+          const active = deviceState.filterTherapistId === t.id;
           return `
             <button type="button" data-filter-therapist="${t.id}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold border transition ${active ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">
               <span class="w-2 h-2 rounded-full ${t.dotClass}"></span>
@@ -700,22 +956,23 @@
         }).join('');
 
         filterBar.innerHTML = `
-          <button type="button" data-filter-therapist="all" class="px-3 py-1 rounded-xl text-xs font-bold border transition ${state.filterTherapistId === 'all' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">
-            전체 보기
+          <button type="button" data-filter-therapist="all" class="px-3 py-1 rounded-xl text-xs font-bold border transition ${deviceState.filterTherapistId === 'all' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">
+            전체 보기 (${shared.bedCount})
           </button>
           ${therapistBtns}
         `;
-        document.getElementById('mode-hint-text').textContent = '메인 PC 대형 현황판 · 치료사 폰에서 입력하면 실시간 반영됩니다';
+        document.getElementById('mode-hint-text').textContent = fbConnected
+          ? '메인 PC 대형 현황판 · 치료사 폰 입력 시 1초 이내 실시간 반영'
+          : '메인 PC 대형 현황판 · 설정 탭에서 Firebase 연결 시 기기 간 실시간 연동';
       }
     }
 
-    // ===================== 렌더링: 베드 현황 =====================
     function renderBeds() {
       const grid = document.getElementById('beds-grid');
       const isMobile = isMobileLayout();
       let idleCount = 0, runningCount = 0, warningCount = 0, doneCount = 0;
 
-      state.beds.forEach((bed) => {
+      shared.beds.forEach((bed) => {
         const vState = getBedVisualState(bed);
         if (vState === 'idle') idleCount++;
         else if (vState === 'running') runningCount++;
@@ -723,12 +980,11 @@
         else if (vState === 'done') doneCount++;
       });
 
-      const visibleBeds = state.beds.filter((bed) => {
-        if (state.filterTherapistId === 'all') return true;
-        if (state.filterTherapistId === 'mine') {
-          return bed.therapistId === state.currentTherapistId;
-        }
-        return bed.therapistId === state.filterTherapistId;
+      const currentTherapist = getTherapist(deviceState.currentTherapistId);
+      const visibleBeds = shared.beds.filter((bed) => {
+        if (deviceState.filterTherapistId === 'all') return true;
+        if (deviceState.filterTherapistId === 'mine') return bed.therapistId === currentTherapist.id;
+        return bed.therapistId === deviceState.filterTherapistId;
       });
 
       if (visibleBeds.length === 0) {
@@ -742,21 +998,22 @@
       } else {
         grid.innerHTML = visibleBeds.map((bed) => {
           const vState = getBedVisualState(bed);
+          const remSec = getRemainingSec(bed);
 
           if (vState === 'idle') {
             return `
-              <div class="bg-white rounded-2xl border-2 border-dashed border-slate-200 hover:border-teal-400 hover:bg-teal-50/30 p-3.5 sm:p-4 flex flex-col justify-between ${isMobile ? 'min-h-[175px]' : 'min-h-[210px]'} transition group cursor-pointer" data-action="open-modal" data-bed-id="${bed.id}">
+              <div class="bg-white rounded-2xl border-2 border-dashed border-slate-200 hover:border-teal-400 hover:bg-teal-50/30 p-3 sm:p-3.5 flex flex-col justify-between ${isMobile ? 'min-h-[160px]' : 'min-h-[185px]'} transition group cursor-pointer" data-action="open-modal" data-bed-id="${bed.id}">
                 <div class="flex items-center justify-between">
                   <span class="text-sm sm:text-base font-extrabold text-slate-700 whitespace-nowrap">${bed.id}번</span>
                   <span class="px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold bg-slate-100 text-slate-500 whitespace-nowrap">비어있음</span>
                 </div>
-                <div class="flex-1 flex flex-col items-center justify-center py-3 text-slate-400 group-hover:text-teal-600 transition">
-                  <div class="w-10 h-10 rounded-full bg-slate-100 group-hover:bg-teal-100 flex items-center justify-center mb-1.5 transition">
-                    <i data-lucide="plus" class="w-5 h-5"></i>
+                <div class="flex-1 flex flex-col items-center justify-center py-2 text-slate-400 group-hover:text-teal-600 transition">
+                  <div class="w-9 h-9 rounded-full bg-slate-100 group-hover:bg-teal-100 flex items-center justify-center mb-1.5 transition">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
                   </div>
-                  <span class="text-xs font-semibold">${isMobile ? '터치하여 시작' : '빈 베드 (클릭 시 입력)'}</span>
+                  <span class="text-[11px] font-semibold">${isMobile ? '터치하여 시작' : '빈 베드 (클릭)'}</span>
                 </div>
-                <div class="h-4"></div>
+                <div class="h-2"></div>
               </div>
             `;
           }
@@ -764,7 +1021,7 @@
           const therapist = getTherapist(bed.therapistId);
           const currentStep = bed.steps[bed.currentStepIndex] || { modality: '-', seconds: 1 };
           const nextStep = bed.steps[bed.currentStepIndex + 1];
-          const progressPct = bed.totalStepSec > 0 ? Math.min(100, Math.max(0, ((bed.totalStepSec - bed.remainingSec) / bed.totalStepSec) * 100)) : 100;
+          const progressPct = bed.totalStepSec > 0 ? Math.min(100, Math.max(0, ((bed.totalStepSec - remSec) / bed.totalStepSec) * 100)) : 100;
 
           let cardStyle = 'bg-white border-2 border-teal-500';
           let badgeStyle = 'bg-teal-100 text-teal-800';
@@ -787,7 +1044,7 @@
           }
 
           const tagsHtml = bed.tags.length > 0
-            ? `<div class="flex flex-wrap gap-1 mt-1.5">${bed.tags.map(t => `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-white/90 border border-slate-200 text-slate-700">${t}</span>`).join('')}</div>`
+            ? `<div class="flex flex-wrap gap-1 mt-1">${bed.tags.map(t => `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-white/90 border border-slate-200 text-slate-700">${t}</span>`).join('')}</div>`
             : '';
 
           const noteHtml = bed.note
@@ -798,34 +1055,22 @@
             ? `<span class="text-[11px] font-semibold text-slate-500">${bed.currentStepIndex + 1}/${bed.steps.length}단계${nextStep ? ` · 다음 ${nextStep.modality}` : ' · 마지막'}</span>`
             : `<span class="text-[11px] font-semibold text-slate-500">단독 치료</span>`;
 
-          // 메인 PC 현황판 vs 폰 입력 모드에 따른 하단 버튼 구성
           const actionButtonsHtml = vState === 'done'
             ? (nextStep
-                ? `<button type="button" data-action="next-step" data-bed-id="${bed.id}" class="w-full py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition">다음: ${nextStep.modality} 시작</button>`
-                : `<button type="button" data-action="complete" data-bed-id="${bed.id}" class="w-full py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition">치료 완료 (퇴실)</button>`)
-            : isMobile
-              ? `
-                <div class="grid grid-cols-3 gap-1">
-                  <button type="button" data-action="add-min" data-bed-id="${bed.id}" class="py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition">+1분</button>
-                  <button type="button" data-action="toggle-pause" data-bed-id="${bed.id}" class="py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition">${bed.status === 'paused' ? '재개' : '정지'}</button>
-                  <button type="button" data-action="complete" data-bed-id="${bed.id}" class="py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold transition">완료</button>
-                </div>
-              `
-              : `
-                <div class="flex items-center justify-between gap-1.5">
-                  <div class="flex items-center gap-1">
-                    <button type="button" data-action="add-min" data-bed-id="${bed.id}" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition">+1분</button>
-                    <button type="button" data-action="toggle-pause" data-bed-id="${bed.id}" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition">${bed.status === 'paused' ? '재개' : '정지'}</button>
-                  </div>
-                  <button type="button" data-action="complete" data-bed-id="${bed.id}" class="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold transition">완료</button>
-                </div>
-              `;
+                ? `<button type="button" data-action="next-step" data-bed-id="${bed.id}" class="w-full py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition">다음: ${nextStep.modality}</button>`
+                : `<button type="button" data-action="complete" data-bed-id="${bed.id}" class="w-full py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition">치료 완료 (퇴실)</button>`)
+            : `
+              <div class="grid grid-cols-3 gap-1">
+                <button type="button" data-action="add-min" data-bed-id="${bed.id}" class="py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition">+1분</button>
+                <button type="button" data-action="toggle-pause" data-bed-id="${bed.id}" class="py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition">${bed.status === 'paused' ? '재개' : '정지'}</button>
+                <button type="button" data-action="complete" data-bed-id="${bed.id}" class="py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold transition">완료</button>
+              </div>
+            `;
 
           return `
-            <div class="${cardStyle} rounded-2xl overflow-hidden shadow-sm flex flex-col justify-between ${isMobile ? 'min-h-[175px]' : 'min-h-[210px]'} transition">
-              <!-- 담당 치료사 컬러 상단 바 -->
+            <div class="${cardStyle} rounded-2xl overflow-hidden shadow-sm flex flex-col justify-between ${isMobile ? 'min-h-[160px]' : 'min-h-[185px]'} transition">
               <div class="h-1.5 w-full ${therapist.stripClass}"></div>
-              <div class="p-2.5 sm:p-4 flex-1 flex flex-col justify-between">
+              <div class="p-2.5 sm:p-3.5 flex-1 flex flex-col justify-between">
                 <div>
                   <div class="flex items-center justify-between gap-1">
                     <div class="flex items-center gap-1.5 min-w-0">
@@ -842,20 +1087,20 @@
                     <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold border ${therapist.badgeClass} whitespace-nowrap shrink-0">${therapist.name}</span>
                   </div>
 
-                  <div class="mt-1 flex items-baseline justify-end">
-                    <span class="${isMobile ? 'text-2xl' : 'text-3xl'} font-extrabold tabular-nums tracking-tight ${timerColor}">${formatTime(bed.remainingSec)}</span>
+                  <div class="mt-0.5 flex items-baseline justify-end">
+                    <span class="${isMobile ? 'text-2xl' : 'text-3xl'} font-extrabold tabular-nums tracking-tight ${timerColor}">${formatTime(remSec)}</span>
                   </div>
 
-                  <div class="w-full h-1.5 bg-slate-200/80 rounded-full overflow-hidden mt-1.5">
+                  <div class="w-full h-1.5 bg-slate-200/80 rounded-full overflow-hidden mt-1">
                     <div class="h-full ${barColor} transition-all duration-500" style="width: ${progressPct}%"></div>
                   </div>
 
-                  <div class="mt-1.5">${stepInfoHtml}</div>
+                  <div class="mt-1">${stepInfoHtml}</div>
                   ${tagsHtml}
                   ${noteHtml}
                 </div>
 
-                <div class="mt-3 pt-2 border-t border-slate-200/60">
+                <div class="mt-2.5 pt-2 border-t border-slate-200/60">
                   ${actionButtonsHtml}
                 </div>
               </div>
@@ -873,10 +1118,9 @@
       if (window.lucide) lucide.createIcons();
     }
 
-    // ===================== 렌더링: 체크리스트 =====================
     function renderChecklist() {
       const suppliesEl = document.getElementById('supplies-list');
-      suppliesEl.innerHTML = state.supplies.map((item) => `
+      suppliesEl.innerHTML = shared.supplies.map((item) => `
         <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${item.low ? 'bg-amber-50/70 border-amber-200' : 'bg-slate-50/60 border-slate-200'} transition">
           <span class="text-sm font-semibold ${item.low ? 'text-amber-950' : 'text-slate-700'}">${item.name}</span>
           <div class="flex items-center gap-1.5 shrink-0">
@@ -890,7 +1134,7 @@
         </div>
       `).join('');
 
-      const lowItems = state.supplies.filter((s) => s.low);
+      const lowItems = shared.supplies.filter((s) => s.low);
       const badge = document.getElementById('shortage-badge');
       if (lowItems.length > 0) {
         badge.textContent = lowItems.length;
@@ -902,14 +1146,14 @@
       }
 
       const closingEl = document.getElementById('closing-list');
-      const doneCount = state.closingTasks.filter((t) => t.done).length;
-      const totalCount = state.closingTasks.length;
+      const doneCount = shared.closingTasks.filter((t) => t.done).length;
+      const totalCount = shared.closingTasks.length;
       const pct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
 
       document.getElementById('closing-progress-text').textContent = `${doneCount} / ${totalCount} 완료`;
       document.getElementById('closing-progress-bar').style.width = `${pct}%`;
 
-      closingEl.innerHTML = state.closingTasks.map((task) => `
+      closingEl.innerHTML = shared.closingTasks.map((task) => `
         <label class="flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition ${task.done ? 'bg-teal-50/60 border-teal-200' : 'bg-white border-slate-200 hover:bg-slate-50'}">
           <input type="checkbox" data-closing-toggle="${task.id}" ${task.done ? 'checked' : ''} class="w-4 h-4 rounded text-teal-600 focus:ring-teal-500 border-slate-300" />
           <span class="text-sm font-medium ${task.done ? 'line-through text-slate-400' : 'text-slate-800'}">${task.text}</span>
@@ -919,24 +1163,25 @@
       if (window.lucide) lucide.createIcons();
     }
 
-    // ===================== 렌더링: 오늘 통계 =====================
     function renderStats() {
-      const activeBeds = state.beds.filter((b) => b.status !== 'idle').length;
-      const occupancy = Math.round((activeBeds / BED_COUNT) * 100);
+      document.getElementById('stats-date-label').textContent = shared.dateKey;
+      const activeBeds = shared.beds.filter((b) => b.status !== 'idle').length;
+      const occupancy = shared.bedCount > 0 ? Math.round((activeBeds / shared.bedCount) * 100) : 0;
 
-      document.getElementById('stat-total-completed').textContent = `${state.stats.completedSessions}건`;
+      document.getElementById('stat-total-completed').textContent = `${shared.stats.completedSessions}건`;
       document.getElementById('stat-occupancy').textContent = `${occupancy}%`;
 
-      const modEntries = Object.entries(state.stats.modalityCounts);
+      const modEntries = Object.entries(shared.stats.modalityCounts);
       const topMod = modEntries.sort((a, b) => b[1] - a[1])[0];
       document.getElementById('stat-top-modality').textContent = topMod && topMod[1] > 0 ? `${topMod[0]} (${topMod[1]})` : '-';
 
-      const hourEntries = Object.entries(state.stats.hourlyCounts);
+      const hourEntries = Object.entries(shared.stats.hourlyCounts);
       const peakHour = hourEntries.sort((a, b) => b[1] - a[1])[0];
       document.getElementById('stat-peak-hour').textContent = peakHour && peakHour[1] > 0 ? `${peakHour[0]}시 (${peakHour[1]}건)` : '-';
 
-      document.getElementById('therapist-stats-bar').innerHTML = THERAPISTS.map((t) => {
-        const cnt = state.stats.therapistCounts[t.id] || 0;
+      document.getElementById('therapist-stats-bar').innerHTML = shared.therapists.map((rawT) => {
+        const t = getTherapist(rawT.id);
+        const cnt = shared.stats.therapistCounts[t.id] || 0;
         return `
           <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border ${t.badgeClass} text-xs font-bold">
             <span class="w-2 h-2 rounded-full ${t.dotClass}"></span>
@@ -946,22 +1191,17 @@
         `;
       }).join('');
 
-      if (state.activeTab !== 'stats' || typeof Chart === 'undefined') return;
-
-      const modLabels = Object.keys(state.stats.modalityCounts);
-      const modValues = Object.values(state.stats.modalityCounts);
-      const hourLabels = Object.keys(state.stats.hourlyCounts).map((h) => `${h}시`);
-      const hourValues = Object.values(state.stats.hourlyCounts);
+      if (deviceState.activeTab !== 'stats' || typeof Chart === 'undefined') return;
 
       const modCanvas = document.getElementById('modality-chart');
       if (modalityChartInstance) modalityChartInstance.destroy();
       modalityChartInstance = new Chart(modCanvas, {
         type: 'bar',
         data: {
-          labels: modLabels,
+          labels: Object.keys(shared.stats.modalityCounts),
           datasets: [{
             label: '사용 횟수',
-            data: modValues,
+            data: Object.values(shared.stats.modalityCounts),
             backgroundColor: '#0d9488',
             borderRadius: 6
           }]
@@ -970,10 +1210,7 @@
           responsive: true,
           maintainAspectRatio: false,
           plugins: { legend: { display: false } },
-          scales: {
-            y: { beginAtZero: true, ticks: { stepSize: 1, precision: 0 } },
-            x: { grid: { display: false } }
-          }
+          scales: { y: { beginAtZero: true, ticks: { stepSize: 1, precision: 0 } }, x: { grid: { display: false } } }
         }
       });
 
@@ -982,10 +1219,10 @@
       hourlyChartInstance = new Chart(hourCanvas, {
         type: 'bar',
         data: {
-          labels: hourLabels,
+          labels: Object.keys(shared.stats.hourlyCounts).map((h) => `${h}시`),
           datasets: [{
             label: '완료 건수',
-            data: hourValues,
+            data: Object.values(shared.stats.hourlyCounts),
             backgroundColor: '#f59e0b',
             borderRadius: 6
           }]
@@ -994,30 +1231,62 @@
           responsive: true,
           maintainAspectRatio: false,
           plugins: { legend: { display: false } },
-          scales: {
-            y: { beginAtZero: true, ticks: { stepSize: 1, precision: 0 } },
-            x: { grid: { display: false } }
-          }
+          scales: { y: { beginAtZero: true, ticks: { stepSize: 1, precision: 0 } }, x: { grid: { display: false } } }
         }
       });
     }
 
-    // ===================== 모달 렌더링 & 제어 =====================
+    function renderSettings() {
+      document.getElementById('firebase-url-input').value = deviceState.firebaseDbUrl || '';
+      document.getElementById('clinic-room-code-input').value = deviceState.roomCode || DEFAULT_ROOM_CODE;
+      document.getElementById('setting-clinic-name').value = shared.clinicName || '';
+      document.getElementById('setting-bed-count').value = shared.bedCount || 15;
+      document.getElementById('pin-lock-toggle').checked = Boolean(shared.pinLockEnabled);
+
+      const listEl = document.getElementById('settings-therapists-list');
+      const canDelete = shared.therapists.length > 1;
+      listEl.innerHTML = shared.therapists.map((rawT, idx) => {
+        const t = getTherapist(rawT.id);
+        return `
+          <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                <span class="w-2.5 h-2.5 rounded-full ${t.dotClass}"></span>
+                치료사 ${idx + 1}
+              </span>
+              ${canDelete ? `<button type="button" data-delete-therapist="${t.id}" class="text-[11px] font-semibold text-slate-400 hover:text-rose-600 transition">삭제</button>` : ''}
+            </div>
+            <div class="space-y-2">
+              <input type="text" data-edit-t-name="${t.id}" value="${t.name}" maxlength="10" placeholder="치료사 이름" class="w-full px-2.5 py-1.5 text-sm font-semibold rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500" />
+              <div class="flex items-center gap-2">
+                <span class="text-xs text-slate-500 shrink-0">PIN:</span>
+                <input type="text" inputmode="numeric" maxlength="4" data-edit-t-pin="${t.id}" value="${t.pin || '1111'}" class="w-20 px-2.5 py-1 text-xs font-bold tracking-widest rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                <button type="button" data-save-therapist="${t.id}" class="ml-auto px-3 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition">저장</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ===================== 모달 =====================
     function openBedModal(bedId) {
-      const bed = state.beds.find((b) => b.id === bedId);
+      const bed = shared.beds.find((b) => b.id === bedId);
       if (!bed) return;
 
       modalState.bedId = bedId;
-      modalState.therapistId = bed.therapistId || state.currentTherapistId;
+      modalState.therapistId = bed.therapistId || deviceState.currentTherapistId;
       modalState.tags = [...bed.tags];
       modalState.note = bed.note || '';
 
       if (bed.status !== 'idle' && bed.steps.length > 0) {
         modalState.steps = bed.steps.map((s) => ({ ...s }));
         modalState.selectedPresetId = null;
+        modalState.inputMode = 'custom';
       } else {
         modalState.selectedPresetId = PRESETS[0].id;
         modalState.steps = PRESETS[0].steps.map((s) => ({ ...s }));
+        modalState.inputMode = 'preset';
       }
 
       document.getElementById('modal-title').textContent = `${bedId}번 베드 치료 설정`;
@@ -1036,16 +1305,22 @@
     }
 
     function openTherapistModal() {
+      pendingPinTherapistId = null;
+      document.getElementById('pin-verify-box').classList.add('hidden');
+      document.getElementById('pin-verify-error').classList.add('hidden');
+      document.getElementById('pin-verify-input').value = '';
+
       const list = document.getElementById('therapist-login-list');
-      list.innerHTML = THERAPISTS.map((t) => {
-        const active = state.currentTherapistId === t.id;
+      list.innerHTML = shared.therapists.map((rawT) => {
+        const t = getTherapist(rawT.id);
+        const active = deviceState.currentTherapistId === t.id;
         return `
           <button type="button" data-login-therapist="${t.id}" class="w-full flex items-center justify-between p-3 rounded-xl border transition ${active ? 'border-teal-600 bg-teal-50 ring-1 ring-teal-600' : 'border-slate-200 hover:bg-slate-50'}">
             <div class="flex items-center gap-2.5">
               <span class="w-3.5 h-3.5 rounded-full ${t.dotClass}"></span>
               <div class="text-left">
-                <div class="text-sm font-bold text-slate-900">${t.name} <span class="text-xs font-medium text-slate-500">${t.role}</span></div>
-                <div class="text-[11px] text-slate-500">이 이름으로 베드 입력 및 담당 필터 적용</div>
+                <div class="text-sm font-bold text-slate-900">${t.name}</div>
+                <div class="text-[11px] text-slate-500">이 이름으로 베드 입력 및 자동 로그인 유지</div>
               </div>
             </div>
             ${active ? '<span class="px-2 py-0.5 rounded-full bg-teal-600 text-white text-[10px] font-bold">사용 중</span>' : '<span class="text-xs font-semibold text-teal-700">선택</span>'}
@@ -1065,7 +1340,16 @@
     }
 
     function renderModalChoices() {
-      document.getElementById('modal-therapist-buttons').innerHTML = THERAPISTS.map((t) => {
+      // 모드 탭 상태
+      const isPreset = modalState.inputMode === 'preset';
+      document.getElementById('modal-mode-preset-btn').className = `flex-1 py-1.5 rounded-lg text-xs font-bold transition ${isPreset ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`;
+      document.getElementById('modal-mode-custom-btn').className = `flex-1 py-1.5 rounded-lg text-xs font-bold transition ${!isPreset ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`;
+      document.getElementById('modal-preset-panel').classList.toggle('hidden', !isPreset);
+      document.getElementById('modal-custom-panel').classList.toggle('hidden', isPreset);
+
+      // 담당 치료사 버튼
+      document.getElementById('modal-therapist-buttons').innerHTML = shared.therapists.map((rawT) => {
+        const t = getTherapist(rawT.id);
         const active = modalState.therapistId === t.id;
         return `
           <button type="button" data-modal-therapist="${t.id}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${active ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">
@@ -1075,38 +1359,58 @@
         `;
       }).join('');
 
+      // 원터치 프리셋
       document.getElementById('preset-buttons').innerHTML = PRESETS.map((p) => {
         const active = modalState.selectedPresetId === p.id;
         return `
-          <button type="button" data-select-preset="${p.id}" class="text-left p-3 rounded-xl border transition ${active ? 'border-teal-600 bg-teal-50 ring-1 ring-teal-600' : 'border-slate-200 hover:bg-slate-50'}">
-            <div class="text-sm font-bold text-slate-900">${p.name}</div>
+          <button type="button" data-select-preset="${p.id}" class="text-left p-2.5 sm:p-3 rounded-xl border transition ${active ? 'border-teal-600 bg-teal-50 ring-1 ring-teal-600' : 'border-slate-200 hover:bg-slate-50'}">
+            <div class="text-xs sm:text-sm font-bold text-slate-900">${p.name}</div>
             <div class="text-[11px] text-slate-500 mt-0.5">${p.desc}</div>
           </button>
         `;
       }).join('');
 
+      // 수동 장비 추가 버튼
       document.getElementById('single-modality-buttons').innerHTML = SINGLE_MODALITIES.map((m, idx) => `
-        <button type="button" data-select-single="${idx}" class="px-3 py-1.5 rounded-xl border border-slate-200 hover:border-teal-500 hover:bg-teal-50 text-xs font-semibold text-slate-700 transition">
-          ${m.modality} (${Math.round(m.seconds / 60)}분)
+        <button type="button" data-append-single="${idx}" class="px-2.5 py-1.5 rounded-xl border border-slate-200 hover:border-teal-500 hover:bg-teal-50 text-xs font-semibold text-slate-700 transition">
+          + ${m.modality} (${Math.round(m.seconds / 60)}분)
         </button>
       `).join('');
 
+      // 선택된 치료 순서 (순서 위/아래, 시간 +-5분, 삭제)
       const totalSec = modalState.steps.reduce((acc, s) => acc + s.seconds, 0);
-      const totalLabel = totalSec < 60 ? `총 ${totalSec}초` : `총 ${Math.round(totalSec / 60)}분`;
-      document.getElementById('selected-total-time').textContent = totalLabel;
+      document.getElementById('selected-total-time').textContent = modalState.steps.length > 0 ? `총 ${Math.round(totalSec / 60)}분` : '장비를 추가하세요';
 
-      document.getElementById('selected-steps-preview').innerHTML = modalState.steps.map((s, idx) => {
-        const dur = s.seconds < 60 ? `${s.seconds}초` : `${Math.round(s.seconds / 60)}분`;
-        return `
-          <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200">${idx + 1}. ${s.modality} (${dur})</span>
-          ${idx < modalState.steps.length - 1 ? '<span class="text-slate-400">→</span>' : ''}
-        `;
-      }).join('');
+      const stepsListEl = document.getElementById('selected-steps-list');
+      if (modalState.steps.length === 0) {
+        stepsListEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-2">선택된 장비가 없습니다. 위에서 세트 또는 장비를 눌러 추가하세요.</p>`;
+      } else {
+        stepsListEl.innerHTML = modalState.steps.map((s, idx) => {
+          const mins = Math.max(1, Math.round(s.seconds / 60));
+          return `
+            <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="w-5 h-5 rounded-full bg-teal-100 text-teal-800 text-[11px] font-extrabold flex items-center justify-center shrink-0">${idx + 1}</span>
+                <span class="text-xs sm:text-sm font-bold text-slate-800 truncate">${s.modality}</span>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" data-step-time="-5" data-step-idx="${idx}" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-600">-5</button>
+                <span class="w-10 text-center text-xs font-extrabold text-teal-700 tabular-nums">${mins}분</span>
+                <button type="button" data-step-time="5" data-step-idx="${idx}" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-600">+5</button>
+                <button type="button" data-step-move="-1" data-step-idx="${idx}" ${idx === 0 ? 'disabled' : ''} class="p-1 rounded text-slate-500 hover:bg-slate-100 disabled:opacity-30" title="위로">↑</button>
+                <button type="button" data-step-move="1" data-step-idx="${idx}" ${idx === modalState.steps.length - 1 ? 'disabled' : ''} class="p-1 rounded text-slate-500 hover:bg-slate-100 disabled:opacity-30" title="아래로">↓</button>
+                <button type="button" data-step-remove="${idx}" class="p-1 rounded text-slate-400 hover:text-rose-600" title="삭제">✕</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
 
+      // 주의 태그
       document.getElementById('tag-buttons').innerHTML = CAUTION_TAGS.map((t) => {
         const active = modalState.tags.includes(t.label);
         return `
-          <button type="button" data-toggle-tag="${t.label}" class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${active ? 'bg-amber-100 border-amber-400 text-amber-950' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}">
+          <button type="button" data-toggle-tag="${t.label}" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition ${active ? 'bg-amber-100 border-amber-400 text-amber-950' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}">
             ${t.label}
           </button>
         `;
@@ -1115,14 +1419,20 @@
 
     // ===================== 베드 액션 =====================
     function startBedTreatment() {
-      const bed = state.beds.find((b) => b.id === modalState.bedId);
-      if (!bed || modalState.steps.length === 0) return;
+      const bed = shared.beds.find((b) => b.id === modalState.bedId);
+      if (!bed) return;
+      if (modalState.steps.length === 0) {
+        showToast('최소 1개 이상의 장비를 선택해 주세요.');
+        return;
+      }
 
+      const firstSec = modalState.steps[0].seconds;
       bed.therapistId = modalState.therapistId;
       bed.steps = modalState.steps.map((s) => ({ ...s }));
       bed.currentStepIndex = 0;
-      bed.remainingSec = bed.steps[0].seconds;
-      bed.totalStepSec = bed.steps[0].seconds;
+      bed.endAt = Date.now() + firstSec * 1000;
+      bed.pausedRemainingSec = null;
+      bed.totalStepSec = firstSec;
       bed.status = 'running';
       bed.tags = [...modalState.tags];
       bed.note = document.getElementById('bed-note-input').value.trim();
@@ -1130,61 +1440,65 @@
 
       const t = getTherapist(bed.therapistId);
       closeBedModal();
+      saveSharedState();
       renderBeds();
       renderStats();
-      showToast(`${bed.id}번 베드 (${t.name} 담당) 시작 · 메인 PC 반영됨`);
+      showToast(`${bed.id}번 베드 (${t.name} 담당) 치료 시작`);
     }
 
     function advanceNextStep(bedId) {
-      const bed = state.beds.find((b) => b.id === bedId);
+      const bed = shared.beds.find((b) => b.id === bedId);
       if (!bed) return;
       const nextIdx = bed.currentStepIndex + 1;
       if (nextIdx < bed.steps.length) {
+        const sec = bed.steps[nextIdx].seconds;
         bed.currentStepIndex = nextIdx;
-        bed.remainingSec = bed.steps[nextIdx].seconds;
-        bed.totalStepSec = bed.steps[nextIdx].seconds;
+        bed.endAt = Date.now() + sec * 1000;
+        bed.pausedRemainingSec = null;
+        bed.totalStepSec = sec;
         bed.status = 'running';
         bed.alerted = false;
+        saveSharedState();
         renderBeds();
-        showToast(`${bed.id}번 베드: ${bed.steps[nextIdx].modality} 단계로 넘어갔습니다.`);
+        showToast(`${bed.id}번 베드: ${bed.steps[nextIdx].modality} 시작`);
       }
     }
 
     function completeBed(bedId) {
-      const bed = state.beds.find((b) => b.id === bedId);
+      const bed = shared.beds.find((b) => b.id === bedId);
       if (!bed || bed.status === 'idle') return;
 
-      state.stats.completedSessions += 1;
+      shared.stats.completedSessions += 1;
       if (bed.therapistId) {
-        state.stats.therapistCounts[bed.therapistId] = (state.stats.therapistCounts[bed.therapistId] || 0) + 1;
+        shared.stats.therapistCounts[bed.therapistId] = (shared.stats.therapistCounts[bed.therapistId] || 0) + 1;
       }
       bed.steps.forEach((s) => {
-        if (state.stats.modalityCounts[s.modality] !== undefined) {
-          state.stats.modalityCounts[s.modality] += 1;
-        }
+        shared.stats.modalityCounts[s.modality] = (shared.stats.modalityCounts[s.modality] || 0) + 1;
       });
       const currentHour = Math.min(18, Math.max(9, new Date().getHours()));
-      state.stats.hourlyCounts[currentHour] = (state.stats.hourlyCounts[currentHour] || 0) + 1;
+      shared.stats.hourlyCounts[currentHour] = (shared.stats.hourlyCounts[currentHour] || 0) + 1;
 
       bed.status = 'idle';
       bed.therapistId = null;
       bed.steps = [];
       bed.currentStepIndex = 0;
-      bed.remainingSec = 0;
+      bed.endAt = null;
+      bed.pausedRemainingSec = null;
       bed.totalStepSec = 0;
       bed.tags = [];
       bed.note = '';
       bed.alerted = false;
 
+      saveSharedState();
       renderBeds();
       renderStats();
-      showToast(`${bed.id}번 베드 치료 완료 · 오늘 통계에 기록되었습니다.`);
+      showToast(`${bed.id}번 베드 완료 · 오늘 통계에 저장됨`);
     }
 
-    // ===================== 프리뷰 모드 전환 (메인 PC / 치료사 폰) =====================
+    // ===================== 프리뷰 모드 전환 =====================
     function applyPreviewMode(mode) {
-      state.previewMode = mode;
-      state.filterTherapistId = 'all';
+      deviceState.previewMode = mode;
+      deviceState.filterTherapistId = 'all';
       const shell = document.getElementById('app-shell');
       const grid = document.getElementById('beds-grid');
       const checkLayout = document.getElementById('checklist-layout');
@@ -1195,47 +1509,44 @@
 
       if (mode === 'mobile') {
         shell.classList.add('preview-mobile-frame');
-        grid.className = 'grid grid-cols-2 gap-3';
+        grid.className = 'grid grid-cols-2 gap-2.5';
         checkLayout.className = 'grid grid-cols-1 gap-4';
         kpiGrid.className = 'grid grid-cols-2 gap-3';
         chartGrid.className = 'grid grid-cols-1 gap-4';
-        mobileBtn.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition bg-white text-slate-900 shadow-sm';
-        autoBtn.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900';
+        mobileBtn.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition bg-white text-slate-900 shadow-sm whitespace-nowrap';
+        autoBtn.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900 whitespace-nowrap';
       } else {
         shell.classList.remove('preview-mobile-frame');
-        grid.className = 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4';
+        grid.className = 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3.5';
         checkLayout.className = 'grid grid-cols-1 lg:grid-cols-2 gap-5';
         kpiGrid.className = 'grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4';
         chartGrid.className = 'grid grid-cols-1 lg:grid-cols-2 gap-5';
-        autoBtn.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition bg-white text-slate-900 shadow-sm';
-        mobileBtn.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900';
+        autoBtn.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition bg-white text-slate-900 shadow-sm whitespace-nowrap';
+        mobileBtn.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900 whitespace-nowrap';
       }
 
       renderBeds();
-      if (state.activeTab === 'stats') {
-        setTimeout(renderStats, 50);
-      }
+      if (deviceState.activeTab === 'stats') setTimeout(renderStats, 50);
     }
 
     // ===================== 이벤트 바인딩 =====================
     function setupEvents() {
-      // 탭 전환
       document.querySelectorAll('.tab-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           const tab = btn.dataset.tab;
-          state.activeTab = tab;
+          deviceState.activeTab = tab;
           document.querySelectorAll('.tab-btn').forEach((b) => {
             const active = b.dataset.tab === tab;
-            b.className = `tab-btn px-2 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 transition whitespace-nowrap ${active ? 'border-teal-600 text-teal-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`;
+            b.className = `tab-btn px-1.5 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 transition whitespace-nowrap ${active ? 'border-teal-600 text-teal-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`;
           });
-          document.getElementById('tab-beds').classList.toggle('hidden', tab !== 'beds');
-          document.getElementById('tab-checklist').classList.toggle('hidden', tab !== 'checklist');
-          document.getElementById('tab-stats').classList.toggle('hidden', tab !== 'stats');
+          ['beds', 'checklist', 'stats', 'settings'].forEach((t) => {
+            document.getElementById(`tab-${t}`).classList.toggle('hidden', tab !== t);
+          });
           if (tab === 'stats') renderStats();
+          if (tab === 'settings') renderSettings();
         });
       });
 
-      // PC 현황판 / 폰 입력 모드 버튼
       document.getElementById('view-auto-btn').addEventListener('click', () => applyPreviewMode('auto'));
       document.getElementById('view-mobile-btn').addEventListener('click', () => applyPreviewMode('mobile'));
 
@@ -1245,68 +1556,103 @@
       document.getElementById('therapist-modal').addEventListener('click', (e) => {
         if (e.target.id === 'therapist-modal') closeTherapistModal();
       });
+
       document.getElementById('therapist-login-list').addEventListener('click', (e) => {
         const btn = e.target.closest('[data-login-therapist]');
         if (!btn) return;
-        state.currentTherapistId = btn.dataset.loginTherapist;
-        const t = getTherapist(state.currentTherapistId);
+        const targetId = btn.dataset.loginTherapist;
+        const targetT = getTherapist(targetId);
+
+        if (shared.pinLockEnabled && targetId !== deviceState.currentTherapistId) {
+          pendingPinTherapistId = targetId;
+          document.getElementById('pin-verify-label').textContent = `${targetT.name} 치료사 4자리 PIN 입력`;
+          document.getElementById('pin-verify-box').classList.remove('hidden');
+          document.getElementById('pin-verify-error').classList.add('hidden');
+          document.getElementById('pin-verify-input').value = '';
+          document.getElementById('pin-verify-input').focus();
+          return;
+        }
+
+        deviceState.currentTherapistId = targetId;
+        saveDeviceState();
         closeTherapistModal();
         renderBeds();
-        showToast(`${t.name} 치료사로 전환되었습니다.`);
+        showToast(`${targetT.name} 치료사로 로그인 유지됩니다.`);
       });
 
-      // 담당자 필터 클릭 (필터 바 + 빈 상태 버튼 위임)
+      document.getElementById('pin-verify-submit').addEventListener('click', () => {
+        if (!pendingPinTherapistId) return;
+        const targetT = getTherapist(pendingPinTherapistId);
+        const entered = document.getElementById('pin-verify-input').value.trim();
+        if (entered === String(targetT.pin || '1111')) {
+          deviceState.currentTherapistId = targetT.id;
+          saveDeviceState();
+          closeTherapistModal();
+          renderBeds();
+          showToast(`${targetT.name} 치료사로 전환되었습니다.`);
+        } else {
+          document.getElementById('pin-verify-error').classList.remove('hidden');
+        }
+      });
+
+      // 필터 클릭
       document.getElementById('tab-beds').addEventListener('click', (e) => {
         const filterBtn = e.target.closest('[data-filter-therapist]');
         if (filterBtn) {
-          state.filterTherapistId = filterBtn.dataset.filterTherapist;
+          deviceState.filterTherapistId = filterBtn.dataset.filterTherapist;
           renderBeds();
         }
       });
 
       // 알림음 토글
       document.getElementById('sound-toggle-btn').addEventListener('click', () => {
-        state.soundEnabled = !state.soundEnabled;
-        document.getElementById('sound-label').textContent = state.soundEnabled ? '알림음 ON' : '알림음 OFF';
-        const icon = document.getElementById('sound-icon');
-        icon.setAttribute('data-lucide', state.soundEnabled ? 'volume-2' : 'volume-x');
-        icon.className = state.soundEnabled ? 'w-4 h-4 text-teal-600' : 'w-4 h-4 text-slate-400';
-        if (window.lucide) lucide.createIcons();
-        if (state.soundEnabled) playChime();
+        deviceState.soundEnabled = !deviceState.soundEnabled;
+        saveDeviceState();
+        updateSoundButtonUI();
+        if (deviceState.soundEnabled) playChime();
       });
 
-      // 데모 초기화 / 전체 비우기
-      document.getElementById('demo-reset-btn').addEventListener('click', () => {
-        loadDemoBeds();
-        renderBeds();
-        renderStats();
-        showToast('데모 상태(3명 치료사 분산 배정)를 불러왔습니다.');
-      });
-
+      // 전체 비우기
       document.getElementById('clear-all-beds-btn').addEventListener('click', () => {
-        state.beds = createEmptyBeds();
+        shared.beds = createEmptyBeds(shared.bedCount);
+        saveSharedState();
         renderBeds();
         renderStats();
         showToast('모든 베드를 비웠습니다.');
       });
 
-      // 베드 그리드 이벤트 위임
+      // 베드 그리드 액션
       document.getElementById('beds-grid').addEventListener('click', (e) => {
         const target = e.target.closest('[data-action]');
         if (!target) return;
         const action = target.dataset.action;
         const bedId = Number(target.dataset.bedId);
-        const bed = state.beds.find((b) => b.id === bedId);
+        const bed = shared.beds.find((b) => b.id === bedId);
         if (!bed) return;
 
         if (action === 'open-modal') {
           openBedModal(bedId);
         } else if (action === 'add-min') {
-          bed.remainingSec += 60;
+          if (bed.status === 'paused') {
+            bed.pausedRemainingSec = (bed.pausedRemainingSec || 0) + 60;
+          } else if (bed.endAt) {
+            bed.endAt += 60 * 1000;
+          }
           bed.totalStepSec += 60;
+          saveSharedState();
           renderBeds();
         } else if (action === 'toggle-pause') {
-          bed.status = bed.status === 'paused' ? 'running' : 'paused';
+          if (bed.status === 'paused') {
+            const rem = bed.pausedRemainingSec || 60;
+            bed.endAt = Date.now() + rem * 1000;
+            bed.pausedRemainingSec = null;
+            bed.status = 'running';
+          } else {
+            bed.pausedRemainingSec = getRemainingSec(bed);
+            bed.endAt = null;
+            bed.status = 'paused';
+          }
+          saveSharedState();
           renderBeds();
         } else if (action === 'next-step') {
           advanceNextStep(bedId);
@@ -1315,12 +1661,21 @@
         }
       });
 
-      // 베드 모달 내부 이벤트
+      // 베드 모달 이벤트 (원터치 + 수동 순서 커스텀)
       document.getElementById('close-modal-btn').addEventListener('click', closeBedModal);
       document.getElementById('cancel-modal-btn').addEventListener('click', closeBedModal);
       document.getElementById('start-bed-btn').addEventListener('click', startBedTreatment);
       document.getElementById('bed-modal').addEventListener('click', (e) => {
         if (e.target.id === 'bed-modal') closeBedModal();
+      });
+
+      document.getElementById('modal-mode-preset-btn').addEventListener('click', () => {
+        modalState.inputMode = 'preset';
+        renderModalChoices();
+      });
+      document.getElementById('modal-mode-custom-btn').addEventListener('click', () => {
+        modalState.inputMode = 'custom';
+        renderModalChoices();
       });
 
       document.getElementById('modal-therapist-buttons').addEventListener('click', (e) => {
@@ -1340,42 +1695,103 @@
         renderModalChoices();
       });
 
+      // 수동 커스텀: 장비 버튼 클릭 시 순서에 추가
       document.getElementById('single-modality-buttons').addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-select-single]');
+        const btn = e.target.closest('[data-append-single]');
         if (!btn) return;
-        const item = SINGLE_MODALITIES[Number(btn.dataset.selectSingle)];
+        const item = SINGLE_MODALITIES[Number(btn.dataset.appendSingle)];
         if (!item) return;
         modalState.selectedPresetId = null;
-        modalState.steps = [{ ...item }];
+        modalState.steps.push({ ...item });
         renderModalChoices();
+      });
+
+      // 수동 커스텀: 기타 장비 직접 추가
+      document.getElementById('add-custom-step-btn').addEventListener('click', () => {
+        const nameEl = document.getElementById('custom-modality-name');
+        const minEl = document.getElementById('custom-modality-min');
+        const name = nameEl.value.trim();
+        const mins = Math.min(60, Math.max(1, Number(minEl.value) || 10));
+        if (!name) {
+          showToast('추가할 장비 이름을 입력해 주세요.');
+          return;
+        }
+        modalState.selectedPresetId = null;
+        modalState.steps.push({ modality: name, seconds: mins * 60 });
+        nameEl.value = '';
+        renderModalChoices();
+      });
+
+      document.getElementById('clear-steps-btn').addEventListener('click', () => {
+        modalState.selectedPresetId = null;
+        modalState.steps = [];
+        renderModalChoices();
+      });
+
+      // 선택된 치료 순서 내 시간 조절 / 순서 이동 / 삭제
+      document.getElementById('selected-steps-list').addEventListener('click', (e) => {
+        const timeBtn = e.target.closest('[data-step-time]');
+        if (timeBtn) {
+          const idx = Number(timeBtn.dataset.stepIdx);
+          const deltaMin = Number(timeBtn.dataset.stepTime);
+          const step = modalState.steps[idx];
+          if (step) {
+            const newMin = Math.min(60, Math.max(1, Math.round(step.seconds / 60) + deltaMin));
+            step.seconds = newMin * 60;
+            modalState.selectedPresetId = null;
+            renderModalChoices();
+          }
+          return;
+        }
+        const moveBtn = e.target.closest('[data-step-move]');
+        if (moveBtn) {
+          const idx = Number(moveBtn.dataset.stepIdx);
+          const dir = Number(moveBtn.dataset.stepMove);
+          const targetIdx = idx + dir;
+          if (targetIdx >= 0 && targetIdx < modalState.steps.length) {
+            const temp = modalState.steps[idx];
+            modalState.steps[idx] = modalState.steps[targetIdx];
+            modalState.steps[targetIdx] = temp;
+            modalState.selectedPresetId = null;
+            renderModalChoices();
+          }
+          return;
+        }
+        const remBtn = e.target.closest('[data-step-remove]');
+        if (remBtn) {
+          const idx = Number(remBtn.dataset.stepRemove);
+          modalState.steps.splice(idx, 1);
+          modalState.selectedPresetId = null;
+          renderModalChoices();
+        }
       });
 
       document.getElementById('tag-buttons').addEventListener('click', (e) => {
         const btn = e.target.closest('[data-toggle-tag]');
         if (!btn) return;
         const label = btn.dataset.toggleTag;
-        if (modalState.tags.includes(label)) {
-          modalState.tags = modalState.tags.filter((t) => t !== label);
-        } else {
-          modalState.tags.push(label);
-        }
+        modalState.tags = modalState.tags.includes(label)
+          ? modalState.tags.filter((t) => t !== label)
+          : [...modalState.tags, label];
         renderModalChoices();
       });
 
-      // 소모품 이벤트
+      // 체크리스트 이벤트
       document.getElementById('supplies-list').addEventListener('click', (e) => {
         const toggleBtn = e.target.closest('[data-supply-toggle]');
         if (toggleBtn) {
-          const item = state.supplies.find((s) => s.id === toggleBtn.dataset.supplyToggle);
+          const item = shared.supplies.find((s) => s.id === toggleBtn.dataset.supplyToggle);
           if (item) {
             item.low = !item.low;
+            saveSharedState();
             renderChecklist();
           }
           return;
         }
         const delBtn = e.target.closest('[data-supply-delete]');
         if (delBtn) {
-          state.supplies = state.supplies.filter((s) => s.id !== delBtn.dataset.supplyDelete);
+          shared.supplies = shared.supplies.filter((s) => s.id !== delBtn.dataset.supplyDelete);
+          saveSharedState();
           renderChecklist();
         }
       });
@@ -1385,13 +1801,14 @@
         const input = document.getElementById('new-supply-input');
         const val = input.value.trim();
         if (!val) return;
-        state.supplies.push({ id: 's' + Date.now(), name: val, low: false });
+        shared.supplies.push({ id: 's' + Date.now(), name: val, low: false });
         input.value = '';
+        saveSharedState();
         renderChecklist();
       });
 
       document.getElementById('copy-shortage-btn').addEventListener('click', () => {
-        const lowItems = state.supplies.filter((s) => s.low).map((s) => s.name);
+        const lowItems = shared.supplies.filter((s) => s.low).map((s) => s.name);
         const text = lowItems.length > 0 ? `[물리치료실 발주 필요] ${lowItems.join(', ')}` : '부족한 소모품이 없습니다.';
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(text).then(() => showToast('발주 목록을 복사했습니다.')).catch(() => fallbackCopy(text));
@@ -1400,55 +1817,127 @@
         }
       });
 
-      // 마감 체크리스트 이벤트
       document.getElementById('closing-list').addEventListener('change', (e) => {
         const id = e.target.dataset.closingToggle;
         if (!id) return;
-        const task = state.closingTasks.find((t) => t.id === id);
+        const task = shared.closingTasks.find((t) => t.id === id);
         if (task) {
           task.done = e.target.checked;
+          saveSharedState();
           renderChecklist();
         }
       });
 
       document.getElementById('reset-closing-btn').addEventListener('click', () => {
-        state.closingTasks.forEach((t) => { t.done = false; });
+        shared.closingTasks.forEach((t) => { t.done = false; });
+        saveSharedState();
         renderChecklist();
         showToast('마감 체크리스트를 초기화했습니다.');
       });
 
-      // 통계 샘플 / 초기화
-      document.getElementById('fill-sample-stats-btn').addEventListener('click', () => {
-        state.stats = {
-          completedSessions: 34,
-          therapistCounts: { t1: 14, t2: 11, t3: 9 },
-          modalityCounts: {
-            '핫팩': 31,
-            'ICT': 24,
-            'TENS': 10,
-            '초음파': 12,
-            '적외선(IR)': 8,
-            '견인': 6,
-            '레이저': 4
-          },
-          hourlyCounts: {
-            9: 5, 10: 8, 11: 6, 12: 2, 13: 0, 14: 4, 15: 5, 16: 3, 17: 1, 18: 0
-          }
-        };
-        renderStats();
-        showToast('하루 샘플 통계를 채웠습니다.');
-      });
-
       document.getElementById('reset-stats-btn').addEventListener('click', () => {
-        state.stats = {
-          completedSessions: 0,
-          therapistCounts: { t1: 0, t2: 0, t3: 0 },
-          modalityCounts: { '핫팩': 0, 'ICT': 0, 'TENS': 0, '초음파': 0, '적외선(IR)': 0, '견인': 0, '레이저': 0 },
-          hourlyCounts: { 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0, 16: 0, 17: 0, 18: 0 }
-        };
+        shared.stats = createDefaultSharedState().stats;
+        saveSharedState();
         renderStats();
         showToast('오늘 통계를 초기화했습니다.');
       });
+
+      // 설정 탭 이벤트
+      document.getElementById('save-firebase-btn').addEventListener('click', () => {
+        const url = document.getElementById('firebase-url-input').value.trim();
+        const room = document.getElementById('clinic-room-code-input').value.trim() || DEFAULT_ROOM_CODE;
+        deviceState.firebaseDbUrl = url;
+        deviceState.roomCode = room;
+        saveDeviceState();
+        connectFirebase(url, room, true);
+      });
+
+      document.getElementById('disconnect-firebase-btn').addEventListener('click', () => {
+        deviceState.firebaseDbUrl = '';
+        saveDeviceState();
+        disconnectFirebase(true);
+        renderSettings();
+      });
+
+      document.getElementById('save-clinic-basic-btn').addEventListener('click', () => {
+        const name = document.getElementById('setting-clinic-name').value.trim() || '물리치료실 베드 관리';
+        const cnt = Math.min(25, Math.max(5, Number(document.getElementById('setting-bed-count').value) || 15));
+        shared.clinicName = name;
+        shared.bedCount = cnt;
+        mergeLoadedShared(shared);
+        saveSharedState();
+        renderAll();
+        showToast(`치료실 설정(${cnt}베드)을 저장했습니다.`);
+      });
+
+      document.getElementById('pin-lock-toggle').addEventListener('change', (e) => {
+        shared.pinLockEnabled = e.target.checked;
+        saveSharedState();
+        showToast(shared.pinLockEnabled ? '치료사 전환 시 PIN 확인을 켰습니다.' : 'PIN 확인을 껐습니다.');
+      });
+
+      // 치료사 이름/PIN 수정 및 삭제
+      document.getElementById('settings-therapists-list').addEventListener('click', (e) => {
+        const saveBtn = e.target.closest('[data-save-therapist]');
+        if (saveBtn) {
+          const id = saveBtn.dataset.saveTherapist;
+          const nameInput = document.querySelector(`[data-edit-t-name="${id}"]`);
+          const pinInput = document.querySelector(`[data-edit-t-pin="${id}"]`);
+          const t = shared.therapists.find((item) => item.id === id);
+          if (!t) return;
+          t.name = (nameInput.value || '').trim() || t.name;
+          t.pin = (pinInput.value || '').replace(/\D/g, '').slice(0, 4) || '1111';
+          saveSharedState();
+          renderAll();
+          showToast(`${t.name} 치료사 정보를 저장했습니다.`);
+          return;
+        }
+        const delBtn = e.target.closest('[data-delete-therapist]');
+        if (delBtn) {
+          if (shared.therapists.length <= 1) return;
+          const id = delBtn.dataset.deleteTherapist;
+          const removed = shared.therapists.find((item) => item.id === id);
+          shared.therapists = shared.therapists.filter((item) => item.id !== id);
+          if (deviceState.currentTherapistId === id) {
+            deviceState.currentTherapistId = shared.therapists[0].id;
+            saveDeviceState();
+          }
+          if (deviceState.filterTherapistId === id) {
+            deviceState.filterTherapistId = 'all';
+          }
+          saveSharedState();
+          renderAll();
+          showToast(`${removed ? removed.name : '치료사'} 계정을 삭제했습니다.`);
+        }
+      });
+
+      // 새 치료사 추가
+      document.getElementById('add-therapist-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const nameEl = document.getElementById('new-therapist-name');
+        const pinEl = document.getElementById('new-therapist-pin');
+        const name = nameEl.value.trim();
+        const pin = (pinEl.value || '').replace(/\D/g, '').slice(0, 4) || '1234';
+        if (!name) {
+          showToast('추가할 치료사 이름을 입력해 주세요.');
+          return;
+        }
+        const newId = 't' + Date.now();
+        const nextColor = shared.therapists.length % COLOR_PALETTE.length;
+        shared.therapists.push({ id: newId, name, pin, colorIdx: nextColor });
+        nameEl.value = '';
+        saveSharedState();
+        renderAll();
+        showToast(`${name} 치료사가 추가되었습니다.`);
+      });
+    }
+
+    function updateSoundButtonUI() {
+      document.getElementById('sound-label').textContent = deviceState.soundEnabled ? '알림음 ON' : '알림음 OFF';
+      const icon = document.getElementById('sound-icon');
+      icon.setAttribute('data-lucide', deviceState.soundEnabled ? 'volume-2' : 'volume-x');
+      icon.className = deviceState.soundEnabled ? 'w-4 h-4 text-teal-600' : 'w-4 h-4 text-slate-400';
+      if (window.lucide) lucide.createIcons();
     }
 
     function fallbackCopy(text) {
@@ -1474,39 +1963,43 @@
       document.getElementById('live-clock').textContent = `${hh}:${mm}:${ss}`;
 
       let needsRender = false;
-      state.beds.forEach((bed) => {
+      let stateChanged = false;
+
+      shared.beds.forEach((bed) => {
         if (bed.status === 'running') {
-          if (bed.remainingSec > 0) {
-            bed.remainingSec -= 1;
-            needsRender = true;
-          }
-          if (bed.remainingSec === 0 && bed.status === 'running') {
+          const rem = getRemainingSec(bed);
+          needsRender = true;
+          if (rem <= 0) {
             bed.status = 'done';
+            bed.endAt = null;
             if (!bed.alerted) {
               bed.alerted = true;
               playChime();
               const t = getTherapist(bed.therapistId);
-              showToast(`${bed.id}번 베드 (${t.name}) 치료 시간이 종료되었습니다!`);
+              showToast(`${bed.id}번 베드 (${t.name}) 치료가 종료되었습니다!`);
             }
-            needsRender = true;
+            stateChanged = true;
           }
         }
       });
 
-      if (needsRender) {
-        renderBeds();
-      }
+      if (stateChanged) saveSharedState();
+      if (needsRender) renderBeds();
     }
 
-    // ===================== 초기화 =====================
+    // ===================== 초기화 (정식 버전: 데모 자동 실행 없음) =====================
     function init() {
-      loadDemoBeds();
+      loadDeviceState();
+      loadLocalSharedState();
       setupEvents();
-      renderBeds();
-      renderChecklist();
-      renderStats();
+      updateSoundButtonUI();
+      renderAll();
       tick();
       setInterval(tick, 1000);
+
+      if (deviceState.firebaseDbUrl) {
+        connectFirebase(deviceState.firebaseDbUrl, deviceState.roomCode, false);
+      }
     }
 
     window.addEventListener('resize', () => { renderBeds(); });
