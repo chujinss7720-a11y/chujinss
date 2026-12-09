@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>최애리의 물리치료실 베드 테스트 통합관리 v2 (폰 입력 ↔ 메인 PC 현황판)</title>
+  <title>물리치료실 베드 통합관리 v2 (폰 입력 ↔ 메인 PC 현황판)</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
@@ -49,48 +49,46 @@
 <body class="min-h-screen flex flex-col">
   <!-- 상단 헤더 -->
   <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2.5 min-w-0">
-        <div class="w-9 h-9 rounded-xl bg-teal-600 text-white flex items-center justify-center shrink-0 shadow-sm">
-          <i data-lucide="activity" class="w-5 h-5"></i>
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
+        <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-teal-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <i data-lucide="activity" class="w-4 h-4 sm:w-5 sm:h-5"></i>
         </div>
         <div class="min-w-0">
           <div class="flex items-center gap-2">
-            <h1 class="text-sm sm:text-lg font-bold text-slate-900 truncate">물리치료실 베드 관리</h1>
-            <span class="hidden lg:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+            <h1 class="text-sm sm:text-lg font-bold text-slate-900 truncate whitespace-nowrap">물리치료실 베드 관리</h1>
+            <span class="hidden lg:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
               실시간 동기화 (데모)
             </span>
           </div>
-          <p class="text-xs text-slate-500 tabular-nums" id="live-clock">00:00:00</p>
+          <p class="text-[11px] sm:text-xs text-slate-500 tabular-nums whitespace-nowrap leading-tight" id="live-clock">00:00:00</p>
         </div>
       </div>
 
       <!-- 우측 컨트롤 -->
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <!-- 메인 PC 현황판 vs 치료사 폰 입력 모드 전환 -->
-        <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200" role="group" aria-label="화면 모드 전환">
-          <button id="view-auto-btn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition bg-white text-slate-900 shadow-sm">
+        <!-- 메인 PC 현황판 vs 치료사 폰 입력 모드 전환 (PC/태블릿에서만 표시) -->
+        <div class="hidden md:flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200" role="group" aria-label="화면 모드 전환">
+          <button id="view-auto-btn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition bg-white text-slate-900 shadow-sm whitespace-nowrap">
             <i data-lucide="monitor" class="w-3.5 h-3.5 text-teal-600"></i>
-            <span class="hidden sm:inline">메인 PC 현황판</span>
-            <span class="sm:hidden">PC</span>
+            <span>메인 PC 현황판</span>
           </button>
-          <button id="view-mobile-btn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900">
+          <button id="view-mobile-btn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900 whitespace-nowrap">
             <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
-            <span class="hidden sm:inline">치료사 폰 입력</span>
-            <span class="sm:hidden">폰</span>
+            <span>치료사 폰 입력</span>
           </button>
         </div>
 
         <!-- 치료사 전환 버튼 -->
-        <button id="therapist-switch-btn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-800 transition" title="담당 치료사 전환">
+        <button id="therapist-switch-btn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-800 transition whitespace-nowrap" title="담당 치료사 전환">
           <span id="current-therapist-dot" class="w-2.5 h-2.5 rounded-full bg-teal-600 shrink-0"></span>
-          <span id="current-therapist-name" class="max-w-[64px] sm:max-w-none truncate">김민지</span>
+          <span id="current-therapist-name">김민지</span>
           <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400"></i>
         </button>
 
         <!-- 알림음 토글 -->
-        <button id="sound-toggle-btn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition" title="종료 알림음 켜기/끄기">
+        <button id="sound-toggle-btn" type="button" class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition whitespace-nowrap" title="종료 알림음 켜기/끄기">
           <i id="sound-icon" data-lucide="volume-2" class="w-4 h-4 text-teal-600"></i>
           <span class="hidden md:inline" id="sound-label">알림음 ON</span>
         </button>
@@ -98,19 +96,19 @@
     </div>
 
     <!-- 메인 탭 내비게이션 -->
-    <div class="max-w-7xl mx-auto px-3 sm:px-6 flex items-center justify-between border-t border-slate-100">
-      <nav class="flex gap-1 sm:gap-2" aria-label="메인 메뉴">
-        <button type="button" data-tab="beds" class="tab-btn px-3 sm:px-4 py-2.5 text-sm font-semibold border-b-2 border-teal-600 text-teal-700 flex items-center gap-1.5 transition">
-          <i data-lucide="layout-grid" class="w-4 h-4"></i>
+    <div class="max-w-7xl mx-auto px-2 sm:px-6 flex items-center justify-between border-t border-slate-100">
+      <nav class="grid grid-cols-3 sm:flex sm:gap-2 w-full sm:w-auto" aria-label="메인 메뉴">
+        <button type="button" data-tab="beds" class="tab-btn px-2 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-teal-600 text-teal-700 flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 transition whitespace-nowrap">
+          <i data-lucide="layout-grid" class="w-4 h-4 shrink-0"></i>
           <span>베드 현황</span>
         </button>
-        <button type="button" data-tab="checklist" class="tab-btn px-3 sm:px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-1.5 transition">
-          <i data-lucide="clipboard-check" class="w-4 h-4"></i>
+        <button type="button" data-tab="checklist" class="tab-btn px-2 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 transition whitespace-nowrap">
+          <i data-lucide="clipboard-check" class="w-4 h-4 shrink-0"></i>
           <span>체크리스트</span>
-          <span id="shortage-badge" class="hidden px-1.5 py-0.5 text-[11px] font-bold rounded-full bg-amber-100 text-amber-800">0</span>
+          <span id="shortage-badge" class="hidden px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-100 text-amber-800 shrink-0">0</span>
         </button>
-        <button type="button" data-tab="stats" class="tab-btn px-3 sm:px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-1.5 transition">
-          <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+        <button type="button" data-tab="stats" class="tab-btn px-2 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 transition whitespace-nowrap">
+          <i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0"></i>
           <span>오늘 통계</span>
         </button>
       </nav>
@@ -175,7 +173,7 @@
       </div>
 
       <!-- 10베드 그리드 -->
-      <div id="beds-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+      <div id="beds-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-4">
         <!-- JS로 렌더링 -->
       </div>
     </section>
@@ -657,6 +655,10 @@
       }, 2200);
     }
 
+    function isMobileLayout() {
+      return state.previewMode === 'mobile' || window.innerWidth < 768;
+    }
+
     function getBedVisualState(bed) {
       if (bed.status === 'idle') return 'idle';
       if (bed.status === 'done') return 'done';
@@ -671,7 +673,7 @@
       document.getElementById('current-therapist-name').textContent = current.name;
 
       const filterBar = document.getElementById('therapist-filter-bar');
-      const isMobile = state.previewMode === 'mobile';
+      const isMobile = isMobileLayout();
       const myActiveCount = state.beds.filter((b) => b.status !== 'idle' && b.therapistId === state.currentTherapistId).length;
 
       if (isMobile) {
@@ -710,7 +712,7 @@
     // ===================== 렌더링: 베드 현황 =====================
     function renderBeds() {
       const grid = document.getElementById('beds-grid');
-      const isMobile = state.previewMode === 'mobile';
+      const isMobile = isMobileLayout();
       let idleCount = 0, runningCount = 0, warningCount = 0, doneCount = 0;
 
       state.beds.forEach((bed) => {
@@ -745,8 +747,8 @@
             return `
               <div class="bg-white rounded-2xl border-2 border-dashed border-slate-200 hover:border-teal-400 hover:bg-teal-50/30 p-3.5 sm:p-4 flex flex-col justify-between ${isMobile ? 'min-h-[175px]' : 'min-h-[210px]'} transition group cursor-pointer" data-action="open-modal" data-bed-id="${bed.id}">
                 <div class="flex items-center justify-between">
-                  <span class="${isMobile ? 'text-sm' : 'text-base'} font-extrabold text-slate-700">${bed.id}번 베드</span>
-                  <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-500">비어있음</span>
+                  <span class="text-sm sm:text-base font-extrabold text-slate-700 whitespace-nowrap">${bed.id}번</span>
+                  <span class="px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold bg-slate-100 text-slate-500 whitespace-nowrap">비어있음</span>
                 </div>
                 <div class="flex-1 flex flex-col items-center justify-center py-3 text-slate-400 group-hover:text-teal-600 transition">
                   <div class="w-10 h-10 rounded-full bg-slate-100 group-hover:bg-teal-100 flex items-center justify-center mb-1.5 transition">
@@ -823,24 +825,25 @@
             <div class="${cardStyle} rounded-2xl overflow-hidden shadow-sm flex flex-col justify-between ${isMobile ? 'min-h-[175px]' : 'min-h-[210px]'} transition">
               <!-- 담당 치료사 컬러 상단 바 -->
               <div class="h-1.5 w-full ${therapist.stripClass}"></div>
-              <div class="p-3 sm:p-4 flex-1 flex flex-col justify-between">
+              <div class="p-2.5 sm:p-4 flex-1 flex flex-col justify-between">
                 <div>
                   <div class="flex items-center justify-between gap-1">
                     <div class="flex items-center gap-1.5 min-w-0">
-                      <span class="${isMobile ? 'text-sm' : 'text-base'} font-extrabold text-slate-900">${bed.id}번</span>
-                      <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold ${badgeStyle} shrink-0">${badgeText}</span>
+                      <span class="text-sm sm:text-base font-extrabold text-slate-900 whitespace-nowrap">${bed.id}번</span>
+                      <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold ${badgeStyle} whitespace-nowrap shrink-0">${badgeText}</span>
                     </div>
-                    <div class="flex items-center gap-1 shrink-0">
-                      <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold border ${therapist.badgeClass}">${therapist.name}</span>
-                      <button type="button" data-action="open-modal" data-bed-id="${bed.id}" class="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-white/80 transition" title="치료 변경">
-                        <i data-lucide="settings-2" class="w-3.5 h-3.5"></i>
-                      </button>
-                    </div>
+                    <button type="button" data-action="open-modal" data-bed-id="${bed.id}" class="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-white/80 transition shrink-0" title="치료 변경">
+                      <i data-lucide="settings-2" class="w-3.5 h-3.5"></i>
+                    </button>
                   </div>
 
-                  <div class="mt-2 flex items-baseline justify-between gap-1">
-                    <span class="${isMobile ? 'text-xs' : 'text-sm'} font-bold text-slate-800 truncate">${currentStep.modality}</span>
-                    <span class="${isMobile ? 'text-xl' : 'text-3xl'} font-extrabold tabular-nums tracking-tight ${timerColor}">${formatTime(bed.remainingSec)}</span>
+                  <div class="mt-1.5 flex items-center justify-between gap-1">
+                    <span class="text-xs sm:text-sm font-bold text-slate-800 truncate">${currentStep.modality}</span>
+                    <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold border ${therapist.badgeClass} whitespace-nowrap shrink-0">${therapist.name}</span>
+                  </div>
+
+                  <div class="mt-1 flex items-baseline justify-end">
+                    <span class="${isMobile ? 'text-2xl' : 'text-3xl'} font-extrabold tabular-nums tracking-tight ${timerColor}">${formatTime(bed.remainingSec)}</span>
                   </div>
 
                   <div class="w-full h-1.5 bg-slate-200/80 rounded-full overflow-hidden mt-1.5">
@@ -1223,7 +1226,7 @@
           state.activeTab = tab;
           document.querySelectorAll('.tab-btn').forEach((b) => {
             const active = b.dataset.tab === tab;
-            b.className = `tab-btn px-3 sm:px-4 py-2.5 text-sm font-semibold border-b-2 flex items-center gap-1.5 transition ${active ? 'border-teal-600 text-teal-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`;
+            b.className = `tab-btn px-2 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 transition whitespace-nowrap ${active ? 'border-teal-600 text-teal-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`;
           });
           document.getElementById('tab-beds').classList.toggle('hidden', tab !== 'beds');
           document.getElementById('tab-checklist').classList.toggle('hidden', tab !== 'checklist');
@@ -1465,7 +1468,10 @@
     // ===================== 타이머 루프 =====================
     function tick() {
       const now = new Date();
-      document.getElementById('live-clock').textContent = now.toLocaleTimeString('ko-KR', { hour12: false });
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const ss = String(now.getSeconds()).padStart(2, '0');
+      document.getElementById('live-clock').textContent = `${hh}:${mm}:${ss}`;
 
       let needsRender = false;
       state.beds.forEach((bed) => {
@@ -1503,6 +1509,7 @@
       setInterval(tick, 1000);
     }
 
+    window.addEventListener('resize', () => { renderBeds(); });
     window.addEventListener('DOMContentLoaded', init);
   </script>
 </body>
